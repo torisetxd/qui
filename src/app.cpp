@@ -844,8 +844,9 @@ struct qui_app {
   // hit under the pointer outwards as CSS inherits it; failing those, the text
   // cursor over the glyphs of selectable text and the arrow elsewhere.
   uint8_t wanted_cursor() const {
-    if (input_touch || scrollbar_hovered || scrollbar_dragged) return CursorArrow;
+    if (input_touch || scrollbar_dragged) return CursorArrow;
     if (text_selecting || selecting) return CursorText;
+    if (scrollbar_hovered && !pressed) return CursorArrow;
     const uint64_t id = pressed ? pressed : hovered;
     const auto &hits = engine.hits;
     int32_t at = -1;
