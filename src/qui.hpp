@@ -287,6 +287,9 @@ class Ui {
   std::string selected_text() const { return qui_selected_text(app_); }
   // Eases mouse wheel steps. Browsers smooth the wheel themselves.
   void set_smooth_scroll(bool on) { qui_set_smooth_scroll(app_, on ? 1 : 0); }
+  // Scales the whole interface on top of the display scale, like a browser's
+  // zoom. Browsers zoom the page themselves.
+  void set_zoom(float zoom) { qui_set_zoom(app_, zoom); }
   void minimize_window() { qui_window_action(app_, 0); }
   void toggle_maximized() { qui_window_action(app_, 1); }
   // Closes the window as its close button would, ending the frame loop unless

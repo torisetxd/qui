@@ -97,6 +97,11 @@ int qui_window_minimized(qui_app *app);
  * default. */
 void qui_set_smooth_scroll(qui_app *app, int on);
 
+/* Scales the whole interface by `zoom` on top of the display's own scale, as
+ * a browser's zoom does: the logical window size, pointer positions and text
+ * all follow. 1 by default; native only. */
+void qui_set_zoom(qui_app *app, float zoom);
+
 /* The text selected in a `Select` subtree as of the last frame, or "". Valid
  * until the next qui_frame_end. */
 const char *qui_selected_text(qui_app *app);

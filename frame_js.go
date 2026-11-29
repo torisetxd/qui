@@ -128,6 +128,9 @@ func (u *Ui) SelectedText() string {
 // SetSmoothScroll does nothing in the browser, which smooths the wheel itself.
 func (u *Ui) SetSmoothScroll(bool) {}
 
+// SetZoom does nothing in the browser, which zooms the page itself.
+func (u *Ui) SetZoom(float32) {}
+
 func (u *Ui) submit() {
 	if len(u.buf) > u.outCap {
 		u.outCap = len(u.buf) * 2

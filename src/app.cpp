@@ -456,7 +456,7 @@ struct qui_app {
   bool headless = false, sdl_ready = false, quit = false, dirty = true, force_full = true, window_focused = true, stop_text_pending = false;
   int frames = 0;
   int pixel_w = 0, pixel_h = 0;
-  float dpr = 1, logical_w = 0, logical_h = 0;
+  float dpr = 1, logical_w = 0, logical_h = 0, zoom = 1;
   float inset_top = 0, inset_right = 0, inset_bottom = 0, inset_left = 0;
   std::string shot_path, tree_path, wire_path;
   std::vector<uint8_t> last_wire, results;
@@ -548,7 +548,7 @@ struct qui_app {
     SDL_GetWindowSizeInPixels(window, &w, &h);
     pixel_w = std::max(1, w);
     pixel_h = std::max(1, h);
-    if (env("QUI_DPR").empty()) dpr = std::max(0.25f, SDL_GetWindowDisplayScale(window));
+    if (env("QUI_DPR").empty()) dpr = std::max(0.25f, SDL_GetWindowDisplayScale(window)) * zoom;
     logical_w = static_cast<float>(pixel_w) / dpr;
     logical_h = static_cast<float>(pixel_h) / dpr;
     SDL_Rect safe{};
@@ -2473,6 +2473,24 @@ void qui_set_smooth_scroll(qui_app *app, int on) {
   if (!app) return;
   app->smooth_wheel = on != 0;
   if (!on) app->smooth_id = 0;
+}
+
+void qui_set_zoom(qui_app *app, float zoom) {
+  if (!app || !(zoom > 0)) return;
+  zoom = std::clamp(zoom, 0.5f, 3.f);
+  if (zoom == app->zoom) return;
+  app->zoom = zoom;
+  if (app->window && !app->headless) {
+    app->read_size();
+  } else {
+    // Offscreen runs keep their pixel size and QUI_DPR, so the zoom only
+    // changes how many logical pixels fit.
+    const std::string scale = env("QUI_DPR");
+    app->dpr = (scale.empty() ? 1.f : std::stof(scale)) * zoom;
+    app->logical_w = static_cast<float>(app->pixel_w) / app->dpr;
+    app->logical_h = static_cast<float>(app->pixel_h) / app->dpr;
+  }
+  app->dirty = true;
 }
 
 namespace {

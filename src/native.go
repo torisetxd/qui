@@ -239,6 +239,8 @@ func (a *App) SetSmoothScroll(on bool) {
 	C.qui_set_smooth_scroll(a.app, v)
 }
 
+func (a *App) SetZoom(zoom float32) { C.qui_set_zoom(a.app, C.float(zoom)) }
+
 func (a *App) Submit(buf []byte) {
 	C.qui_frame_end(a.app, (*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(buf))), C.size_t(len(buf)))
 }
