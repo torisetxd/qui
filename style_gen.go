@@ -75,6 +75,9 @@ type TextStyle struct {
 	Role     Role
 	Gradient Gradient
 	Tracking float32
+	// A CSS weight in hundreds, such as 5 for medium; bold is 6. Natively the
+	// regular, medium and bold faces are used.
+	Weight uint8
 }
 
 func (u *Ui) encodeStyle(s *Style) {
@@ -320,6 +323,9 @@ func (u *Ui) encodeTextStyle(s *TextStyle) {
 	if s.Tracking != 0 {
 		u.f32Op(opTracking, s.Tracking)
 	}
+	if s.Weight != 0 {
+		u.u8Op(opWeight, uint8(s.Weight))
+	}
 }
 
 // fill returns s with the fields left at zero taken from the class b.
@@ -347,6 +353,9 @@ func (s TextStyle) fill(b TextStyle) TextStyle {
 	}
 	if s.Tracking == 0 {
 		s.Tracking = b.Tracking
+	}
+	if s.Weight == 0 {
+		s.Weight = b.Weight
 	}
 	return s
 }

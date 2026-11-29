@@ -246,10 +246,11 @@ void ListState::compute_range() {
 }
 
 Engine::Engine() {
-  sans_regular_ = system_font(false, false);
-  sans_bold_ = system_font(false, true);
-  mono_regular_ = system_font(true, false);
-  mono_bold_ = system_font(true, true);
+  sans_regular_ = system_font(false, 400);
+  sans_medium_ = system_font(false, 500);
+  sans_bold_ = system_font(false, 700);
+  mono_regular_ = system_font(true, 400);
+  mono_bold_ = system_font(true, 700);
   nodes.reserve(4096);
   lines.reserve(4096);
   frame.instances.reserve(16384);
@@ -497,7 +498,10 @@ void Engine::decode(const uint8_t *wire, size_t len) {
   if (!in.ok()) std::fprintf(stderr, "qui: truncated wire frame\n");
 }
 
-FontInstanceId Engine::font_for(const Node &node) { return font_for(node, node.weight != 0, node.mono); }
+// The Weight op carries 1 for bold or a CSS weight in hundreds.
+static int face_of(uint8_t weight) { return weight == 1 || weight >= 6 ? 2 : weight == 5 ? 1 : 0; }
+
+FontInstanceId Engine::font_for(const Node &node) { return font_for(node, face_of(node.weight), node.mono); }
 
 const ShapedLine &Engine::shape_paragraph(const Node &node, std::string_view para, uint32_t para_byte) {
   const float tracking = node.tracking * dpr;
@@ -510,7 +514,7 @@ const ShapedLine &Engine::shape_paragraph(const Node &node, std::string_view par
     TextStyleSpan t;
     t.start_byte = std::max(s.start, para_byte) - para_byte;
     t.end_byte = std::min(s.end, para_end) - para_byte;
-    t.font = font_for(node, node.weight != 0 || (s.flags & SpanBold), node.mono || (s.flags & SpanMono), (s.flags & SpanItalic) != 0);
+    t.font = font_for(node, (s.flags & SpanBold) ? 2 : face_of(node.weight), node.mono || (s.flags & SpanMono), (s.flags & SpanItalic) != 0);
     t.packed_rgba = s.fg;
     t.ligatures_enabled = node.tracking == 0;
     span_scratch.push_back(t);
@@ -518,12 +522,12 @@ const ShapedLine &Engine::shape_paragraph(const Node &node, std::string_view par
   return shaper.shape_line(para, span_scratch, {node.font, 0, node.tracking == 0, tracking});
 }
 
-FontInstanceId Engine::font_for(const Node &node, bool bold, bool mono, bool italic) {
+FontInstanceId Engine::font_for(const Node &node, int face_weight, bool mono, bool italic) {
   const float size = (node.font_size > 0 ? node.font_size : kDefaultFontSize) * dpr;
   const int rounded = static_cast<int>(size + 0.5f);
-  const uint64_t key = (static_cast<uint64_t>(rounded) << 3) | (mono ? 2u : 0u) | (bold ? 1u : 0u) | (italic ? 4u : 0u);
+  const uint64_t key = (static_cast<uint64_t>(rounded) << 5) | (static_cast<uint64_t>(face_weight) << 3) | (mono ? 2u : 0u) | (italic ? 4u : 0u);
   if (const auto it = font_cache_.find(key); it != font_cache_.end()) return it->second;
-  const SystemFont &face = mono ? (bold ? mono_bold_ : mono_regular_) : (bold ? sans_bold_ : sans_regular_);
+  const SystemFont &face = mono ? (face_weight == 2 ? mono_bold_ : mono_regular_) : (face_weight == 2 ? sans_bold_ : face_weight == 1 ? sans_medium_ : sans_regular_);
   const FontInstanceId id = fonts.load_font_face(face.path, face.index, static_cast<float>(rounded), true, !mono, face.weight, italic);
   font_cache_[key] = id;
   return id;

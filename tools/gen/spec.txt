@@ -176,7 +176,10 @@ op Span 49 start:u32 end:u32 flags:u8 fg:u32 bg:u32 id:u64 image:u64 native=cust
   hovered or pressed), `Image` 32 (draws the loaded image `image` over the
   span's placeholder text)."
 op FontSize 26 font_size:f32
-op Weight 27 weight:u8 "1 for bold."
+op Weight 27 weight:u8
+  "1 for bold, which is semibold on the web. 4 to 9 is a CSS weight in
+  hundreds: natively 5 picks the medium face and 6 or more the bold one, each
+  falling back to the nearest face present."
 op Mono 28 +mono
 op Ellipsis 29 +ellipsis
 op Tracking 42 tracking:f32 "Extra advance per letter in logical px; turns ligatures off when nonzero."
@@ -286,6 +289,9 @@ style TextStyle align align Justify
 style TextStyle role role Role
 style TextStyle gradient gradient Gradient
 style TextStyle tracking f32 Tracking
+style TextStyle weight u8 Weight
+  "A CSS weight in hundreds, such as 5 for medium; bold is 6. Natively the
+  regular, medium and bold faces are used."
 
 gesture PanX 1
 gesture PanY 2

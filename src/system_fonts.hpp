@@ -14,7 +14,8 @@ struct SystemFont {
 };
 
 void init_system_fonts();
-SystemFont system_font(bool mono, bool bold);
+// `weight` is 400, 500 or 700; a face that is missing falls back to the nearest.
+SystemFont system_font(bool mono, int weight);
 
 // Fonts that may cover codepoint, best first. The caller still checks coverage.
 std::vector<SystemFont> fallback_fonts(uint32_t codepoint, bool emoji);

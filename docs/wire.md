@@ -64,7 +64,7 @@ The stream starts with `Frame` and then holds nodes in pre-order. A node is
 | `Text` 25 | `text:str` |  |
 | `Span` 49 | `start:u32` `end:u32` `flags:u8` `fg:u32` `bg:u32` `id:u64` `image:u64` | After `Text`. Styles a byte range; `id` non-zero makes it a hit target reported under that id. `flags`: `Bold` 1, `Mono` 2, `Italic` 4, `Underline` 8, `Strike` 16, `HoverUnderline` 64 (underlines only while the span is hovered or pressed), `Image` 32 (draws the loaded image `image` over the span's placeholder text). |
 | `FontSize` 26 | `font_size:f32` |  |
-| `Weight` 27 | `weight:u8` | 1 for bold. |
+| `Weight` 27 | `weight:u8` | 1 for bold, which is semibold on the web. 4 to 9 is a CSS weight in hundreds: natively 5 picks the medium face and 6 or more the bold one, each falling back to the nearest face present. |
 | `Mono` 28 | none |  |
 | `Ellipsis` 29 | none |  |
 | `Tracking` 42 | `tracking:f32` | Extra advance per letter in logical px; turns ligatures off when nonzero. |

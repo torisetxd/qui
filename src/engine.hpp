@@ -413,7 +413,7 @@ class Engine {
   std::string describe(int32_t index) const;
 
  private:
-  SystemFont sans_regular_, sans_bold_, mono_regular_, mono_bold_;
+  SystemFont sans_regular_, sans_medium_, sans_bold_, mono_regular_, mono_bold_;
   std::unordered_map<uint64_t, FontInstanceId> font_cache_;
   int32_t scroll_parent_ = -1, hit_parent_ = -1;
   std::vector<float> visual_;
@@ -430,7 +430,8 @@ class Engine {
   float line_left(const Node &node, const TextLine &line) const;
 
   FontInstanceId font_for(const Node &node);
-  FontInstanceId font_for(const Node &node, bool bold, bool mono, bool italic = false);
+  // `face` is 0 regular, 1 medium or 2 bold.
+  FontInstanceId font_for(const Node &node, int face, bool mono, bool italic = false);
   const ShapedLine &shape_paragraph(const Node &node, std::string_view para, uint32_t para_byte);
   uint32_t resolve(uint32_t color) const;
   void intrinsic_width(Node &node);

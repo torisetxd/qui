@@ -25,6 +25,7 @@ struct Face {
 #if defined(_WIN32)
 constexpr Face kSans[] = {{"segoeui.ttf"}, {"arial.ttf"}, {"tahoma.ttf"}};
 constexpr Face kSansBold[] = {{"seguisb.ttf"}, {"segoeuib.ttf"}, {"arialbd.ttf"}, {"tahomabd.ttf"}};
+constexpr Face kSansMedium[] = {{"SegUIVar.ttf", 500}, {"segoeui.ttf"}, {"arial.ttf"}, {"tahoma.ttf"}};
 constexpr Face kMono[] = {{"consola.ttf"}, {"cour.ttf"}, {"lucon.ttf"}};
 constexpr Face kMonoBold[] = {{"consolab.ttf"}, {"courbd.ttf"}, {"lucon.ttf"}};
 constexpr const char *kEmoji[] = {"seguiemj.ttf"};
@@ -32,6 +33,7 @@ constexpr const char *kPreferred[] = {"segoeui.ttf", "seguisym.ttf", "msyh.ttc",
 #else
 constexpr Face kSans[] = {{"Roboto-Regular.ttf", 400}, {"NotoSans-Regular.ttf"}, {"DroidSans.ttf"}};
 constexpr Face kSansBold[] = {{"Roboto-Regular.ttf", 600}, {"Roboto-Medium.ttf"}, {"NotoSans-Bold.ttf"}, {"DroidSans-Bold.ttf"}};
+constexpr Face kSansMedium[] = {{"Roboto-Regular.ttf", 500}, {"Roboto-Medium.ttf"}, {"NotoSans-Medium.ttf"}, {"NotoSans-Regular.ttf"}, {"DroidSans.ttf"}};
 constexpr Face kMono[] = {{"DroidSansMono.ttf"}, {"CutiveMono.ttf"}};
 constexpr Face kMonoBold[] = {{"DroidSansMono.ttf"}, {"CutiveMono.ttf"}};
 constexpr const char *kEmoji[] = {"NotoColorEmoji.ttf", "NotoColorEmojiFlags.ttf"};
@@ -145,8 +147,10 @@ SystemFont first_present(const Face (&faces)[N]) {
 
 void init_system_fonts() {}
 
-SystemFont system_font(bool mono, bool bold) {
-  SystemFont font = mono ? (bold ? first_present(kMonoBold) : first_present(kMono)) : (bold ? first_present(kSansBold) : first_present(kSans));
+SystemFont system_font(bool mono, int weight) {
+  const bool bold = weight >= 600;
+  SystemFont font = mono ? (bold ? first_present(kMonoBold) : first_present(kMono))
+                         : (bold ? first_present(kSansBold) : weight >= 500 ? first_present(kSansMedium) : first_present(kSans));
   if (!font.path.empty()) return font;
   if (!installed().empty()) return {installed().front().path};
   return {};
