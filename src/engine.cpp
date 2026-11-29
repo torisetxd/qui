@@ -1464,7 +1464,7 @@ void Engine::paint_node(int index, float opacity, IRect clip) {
 
   if (node.kind == KindImage) paint_image(node, x0, y0, w, h, alpha, radius, clip);
   if (node.kind == KindIcon) paint_icon(node, x0, y0, w, h, fade(resolve(node.fg ? node.fg : static_cast<uint32_t>(Ink))), clip);
-  if (node.kind == KindText && node.select_root >= 0 && !visible.empty()) select_texts_.push_back({index, clip});
+  if (node.kind == KindText && node.select_root >= 0 && !visible.empty()) select_texts_.push_back({index, clip, static_cast<uint32_t>(hits.size())});
   if (is_text_leaf(node)) paint_text(node, alpha, clip);
   if (node.kind == KindInput) paint_input(node, alpha, clip);
 

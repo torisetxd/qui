@@ -519,7 +519,7 @@ bool Engine::text_at(float x, float y, uint64_t root, uint64_t &found_root, Text
     if (right <= left || bottom <= top) continue;
     const float dx = x < left ? left - x : x > right ? x - right : 0;
     const float dy = y < top ? top - y : y > bottom ? y - bottom : 0;
-    if (!root && (dx > 0 || dy > 0)) continue;
+    if (!root && (dx > 0 || dy > 0 || covered(text, x, y))) continue;
     const float distance = dy * 4096 + dx;
     if (distance < best_distance) {
       best_distance = distance;
@@ -533,7 +533,16 @@ bool Engine::text_at(float x, float y, uint64_t root, uint64_t &found_root, Text
   return true;
 }
 
-bool Engine::text_under(float x, float y, int32_t within) const {
+bool Engine::covered(const SelectText &text, float x, float y) const {
+  for (size_t i = text.hits_before; i < hits.size(); ++i) {
+    const HitEntry &hit = hits[i];
+    if (!hit.press || hit.node == text.node) continue;
+    if (x >= hit.x && x < hit.x + hit.w && y >= hit.y && y < hit.y + hit.h && x >= hit.cx0 && x < hit.cx1 && y >= hit.cy0 && y < hit.cy1) return true;
+  }
+  return false;
+}
+
+bool Engine::text_under(float x, float y) const {
   const float px = x * dpr, py = y * dpr;
   for (const SelectText &text : select_texts_) {
     const Node &node = nodes[static_cast<size_t>(text.node)];
@@ -546,10 +555,8 @@ bool Engine::text_under(float x, float y, int32_t within) const {
     if (down < 0 || down >= line_height * static_cast<float>(node.line_count)) continue;
     const TextLine &line = lines[node.line_first + static_cast<uint32_t>(down / line_height)];
     const float left = line_left(node, line);
-    if (px < left || px >= left + line.width) continue;
-    if (within < 0) return true;
-    for (int32_t i = text.node; i >= 0; i = nodes[static_cast<size_t>(i)].parent)
-      if (i == within) return true;
+    if (px < left || px >= left + line.width || covered(text, x, y)) continue;
+    return true;
   }
   return false;
 }
