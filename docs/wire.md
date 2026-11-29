@@ -53,6 +53,7 @@ The stream starts with `Frame` and then holds nodes in pre-order. A node is
 | `NoSelect` 59 | none | No text selection in this subtree until a `Select` below. Boxes with role `Button`, `Menu`, `MenuItem`, `Switch` or `Slider` behave as if they had it, and it wins over `Select` on the same box. |
 | `Ease` 60 | `ease:f32` | Milliseconds: changes to `Bg`, `Fg`, `Border`, `Radius`, `Opacity` and the button hover tint animate (ease-out cubic) instead of jumping. State is kept per node id; a node absent for a frame starts fresh. On the web it is a CSS `transition`. |
 | `HoverBg` 61 | `hover_bg:u32` | The background while the pointer is over this box or any hit inside it, in place of a button's hover tint. On the web it is `:hover`. |
+| `Cursor` 68 | `cursor:u8` | The mouse pointer over this `Hit` box and the hits inside it that set none: `Arrow` 1, `Pointer` 2, `Text` 3, `ResizeX` 4, `ResizeY` 5, `NotAllowed` 6 or `Move` 7. `Auto` 0 shows the pointer over buttons, links, switches, sliders and menu items, the text cursor over inputs and selectable text, and the arrow elsewhere. A press keeps its cursor until release. On the web it is CSS `cursor`. |
 | `Drag` 63 | none | A press on this box, outside the hit boxes inside it, moves the window. Native desktop only; it is for windows opened borderless (`qui_set_borderless`). Native only; the browser ignores it. |
 | `Wrap` 55 | none | On a `Row`: flows children onto new lines. |
 | `Gestures` 44 | `gestures:u8` | Mask of `PanX`, `PanY`, `Pinch` and `TouchOnly`. |

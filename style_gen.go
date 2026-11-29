@@ -55,6 +55,10 @@ type Style struct {
 	Fixed bool
 	// Scrolls without drawing a scrollbar; the wheel, touch and keys still work.
 	NoScrollbar bool
+	// The mouse pointer over a hit box and the hits inside it, as CSS cursor does;
+	// CursorAuto (zero) points at buttons and links, shows the text cursor over
+	// inputs and selectable text, and the arrow elsewhere.
+	Cursor Cursor
 }
 
 type TextStyle struct {
@@ -190,6 +194,9 @@ func (u *Ui) encodeStyle(s *Style) {
 	if s.NoScrollbar {
 		u.u8(opNoScrollbar)
 	}
+	if s.Cursor != 0 {
+		u.u8Op(opCursor, uint8(s.Cursor))
+	}
 }
 
 // fill returns s with the fields left at zero taken from the class b.
@@ -275,6 +282,9 @@ func (s Style) fill(b Style) Style {
 	s.Drag = s.Drag || b.Drag
 	s.Fixed = s.Fixed || b.Fixed
 	s.NoScrollbar = s.NoScrollbar || b.NoScrollbar
+	if s.Cursor == 0 {
+		s.Cursor = b.Cursor
+	}
 	return s
 }
 

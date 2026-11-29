@@ -92,6 +92,10 @@ struct Style {
   bool fixed = false;
   // Scrolls without drawing a scrollbar; the wheel, touch and keys still work.
   bool no_scrollbar = false;
+  // The mouse pointer over a hit box and the hits inside it, as CSS cursor
+  // does; CursorAuto (zero) points at buttons and links, shows the text cursor
+  // over inputs and selectable text, and the arrow elsewhere.
+  uint8_t cursor = 0;
 };
 
 struct TextStyle {

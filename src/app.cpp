@@ -241,7 +241,7 @@ struct DriveStep {
   bool has_sel = false;
 };
 
-constexpr const char *kDriveSteps = "click rclick dblclick down up move wheel drag tap touch touchmove touchup longpress swipe pinch dragover drop key type ime wait gone find shot tree";
+constexpr const char *kDriveSteps = "click rclick dblclick down up move wheel drag tap touch touchmove touchup longpress swipe pinch dragover drop key type ime wait gone find cursor shot tree";
 
 // Each step's arguments: P a point (x,y or a selector), N a number, S a
 // selector, W a frame count or a selector, R the rest of the step as text.
@@ -250,11 +250,19 @@ const char *step_args(std::string_view verb) {
       {"click", "P"}, {"rclick", "P"}, {"dblclick", "P"}, {"down", "P"}, {"up", "P"}, {"move", "P"},
       {"tap", "P"}, {"touch", "P"}, {"touchmove", "P"}, {"touchup", "P"}, {"longpress", "P"}, {"dragover", "P"},
       {"wheel", "PN"}, {"drag", "PP"}, {"swipe", "PPN"}, {"pinch", "PNN"}, {"drop", "PR"},
-      {"key", "R"}, {"type", "R"}, {"ime", "R"}, {"shot", "R"}, {"tree", "R"},
+      {"key", "R"}, {"type", "R"}, {"ime", "R"}, {"shot", "R"}, {"tree", "R"}, {"cursor", "R"},
       {"wait", "W"}, {"gone", "S"}, {"find", "S"}};
   for (const auto &[name, args] : table)
     if (name == verb) return args;
   return nullptr;
+}
+
+constexpr std::string_view kCursorNames[] = {"auto", "arrow", "pointer", "text", "resizex", "resizey", "notallowed", "move"};
+
+int cursor_named(std::string_view name) {
+  for (size_t i = 1; i < std::size(kCursorNames); ++i)
+    if (kCursorNames[i] == name) return static_cast<int>(i);
+  return -1;
 }
 
 bool parse_key(std::string_view rest, uint32_t &key, uint32_t &mods) {
@@ -371,6 +379,10 @@ bool parse_step(DriveStep &step, std::string &error) {
     error = "needs a path, or - for stdout";
     return false;
   }
+  if (step.verb == "cursor" && cursor_named(step.rest) < 0) {
+    error = "unknown cursor; use arrow pointer text resizex resizey notallowed move";
+    return false;
+  }
   return true;
 }
 
@@ -464,7 +476,7 @@ struct qui_app {
   uint64_t drag_start = 0, drag_end = 0, scrollbar_hovered = 0, scrollbar_dragged = 0;
   float scrollbar_grab = 0;
   bool back_pending = false, back_consumed = false;
-  int cursor_kind = 0;  // 0 arrow, 1 text, 2 pointer
+  uint8_t cursor_shown = CursorArrow;
   bool dragging = false, focus_ring = false, selecting = false, caret_on = true, pointer_down = false, pointer_tapped = false;
   bool text_selecting = false, files_hovering = false;
   float engine_ms = 0;
@@ -473,7 +485,7 @@ struct qui_app {
   int stray_frame = 0;
   std::string clipboard, text_blob;
   SDL_Rect last_ime_area{};
-  SDL_Cursor *cursor_text = nullptr, *cursor_pointer = nullptr;
+  SDL_Cursor *cursors[CursorMove + 1] = {};
 
   enum class Track : uint8_t { None, Pending, Press, Pan, Scroll, Pinch, Done };
   struct Link {
@@ -822,20 +834,46 @@ struct qui_app {
     if (id != hovered) {
       hovered = id;
       dirty = true;
-      const int kind = !id ? 0 : input_of(id) ? 1 : 2;
-      if (kind != cursor_kind && sdl_ready && window) {
-        cursor_kind = kind;
-        SDL_Cursor *cursor = SDL_GetDefaultCursor();
-        if (kind == 1) {
-          if (!cursor_text) cursor_text = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_TEXT);
-          if (cursor_text) cursor = cursor_text;
-        } else if (kind == 2) {
-          if (!cursor_pointer) cursor_pointer = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_POINTER);
-          if (cursor_pointer) cursor = cursor_pointer;
-        }
-        SDL_SetCursor(cursor);
+    }
+    update_cursor();
+  }
+
+  // The cursor the pointer should show: a hit's own, or the one its kind
+  // implies (inputs take text, buttons and links point), looked up from the
+  // hit under the pointer outwards as CSS inherits it; failing those, the text
+  // cursor over the glyphs of selectable text and the arrow elsewhere.
+  uint8_t wanted_cursor() const {
+    if (input_touch || scrollbar_hovered || scrollbar_dragged) return CursorArrow;
+    if (text_selecting || selecting) return CursorText;
+    const uint64_t id = pressed ? pressed : hovered;
+    const auto &hits = engine.hits;
+    int32_t at = -1;
+    for (size_t i = hits.size(); id && i-- > 0;) {
+      if (hits[i].id == id && hits[i].press) {
+        at = static_cast<int32_t>(i);
+        break;
       }
     }
+    for (int32_t i = at; i >= 0; i = hits[static_cast<size_t>(i)].parent) {
+      const HitEntry &hit = hits[static_cast<size_t>(i)];
+      if (hit.cursor) return hit.cursor;
+      if (hit.input) return CursorText;
+      if (hit.link || hit.button) return CursorPointer;
+    }
+    return engine.text_under(pointer_x, pointer_y, at >= 0 ? hits[static_cast<size_t>(at)].node : -1) ? CursorText : CursorArrow;
+  }
+
+  void update_cursor() {
+    if (!sdl_ready || !window) return;
+    uint8_t kind = wanted_cursor();
+    if (kind > CursorMove) kind = CursorArrow;
+    if (kind == cursor_shown) return;
+    cursor_shown = kind;
+    static constexpr SDL_SystemCursor kSystem[] = {SDL_SYSTEM_CURSOR_DEFAULT, SDL_SYSTEM_CURSOR_DEFAULT, SDL_SYSTEM_CURSOR_POINTER, SDL_SYSTEM_CURSOR_TEXT,
+                                                   SDL_SYSTEM_CURSOR_EW_RESIZE, SDL_SYSTEM_CURSOR_NS_RESIZE, SDL_SYSTEM_CURSOR_NOT_ALLOWED, SDL_SYSTEM_CURSOR_MOVE};
+    SDL_Cursor *&cursor = cursors[kind];
+    if (!cursor && kind != CursorArrow) cursor = SDL_CreateSystemCursor(kSystem[kind]);
+    SDL_SetCursor(cursor ? cursor : SDL_GetDefaultCursor());
   }
 
   InputState *input_of(uint64_t id) {
@@ -1826,6 +1864,12 @@ struct qui_app {
       std::fflush(stdout);
       return true;
     }
+    if (verb == "cursor") {
+      const uint8_t shown = wanted_cursor();
+      if (shown == cursor_named(step.rest)) return true;
+      why = "the cursor is " + std::string(shown < std::size(kCursorNames) ? kCursorNames[shown] : "unknown") + ", not " + step.rest;
+      return false;
+    }
     if (verb == "shot") {
       write_shot(step.rest);
       return true;
@@ -2363,8 +2407,8 @@ struct qui_app {
       }
     }
     trays.clear();
-    if (cursor_text) SDL_DestroyCursor(cursor_text);
-    if (cursor_pointer) SDL_DestroyCursor(cursor_pointer);
+    for (SDL_Cursor *cursor : cursors)
+      if (cursor) SDL_DestroyCursor(cursor);
     backend.reset();
     if (gl) SDL_GL_DestroyContext(gl);
     if (window) SDL_DestroyWindow(window);

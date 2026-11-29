@@ -2,7 +2,7 @@
 # Run `go run ./tools/gen` after editing; `go run ./tools/gen -check` fails
 # when a generated file is stale.
 
-version 29
+version 30
 
 kind Box 0
 kind Text 1
@@ -53,6 +53,15 @@ role Slider 7
 role Menu 8
 role MenuItem 9
 role Button 10
+
+cursor Auto 0
+cursor Arrow 1
+cursor Pointer 2
+cursor Text 3
+cursor ResizeX 4
+cursor ResizeY 5
+cursor NotAllowed 6
+cursor Move 7
 
 # op <Name> <code> [field:type ...] [+flag ...] [native=custom|skip] [web=custom|skip] ["doc"]
 #
@@ -133,6 +142,13 @@ op Ease 60 ease:f32
 op HoverBg 61 hover_bg:u32
   "The background while the pointer is over this box or any hit inside it, in
   place of a button's hover tint. On the web it is `:hover`."
+op Cursor 68 cursor:u8
+  "The mouse pointer over this `Hit` box and the hits inside it that set none:
+  `Arrow` 1, `Pointer` 2, `Text` 3, `ResizeX` 4, `ResizeY` 5, `NotAllowed` 6
+  or `Move` 7. `Auto` 0 shows the pointer over buttons, links, switches,
+  sliders and menu items, the text cursor over inputs and selectable text, and
+  the arrow elsewhere. A press keeps its cursor until release. On the web it is
+  CSS `cursor`."
 op Drag 63 +drag web=skip
   "A press on this box, outside the hit boxes inside it, moves the window.
   Native desktop only; it is for windows opened borderless
@@ -254,6 +270,10 @@ style Style fixed flag Fixed
   not apply."
 style Style no_scrollbar flag NoScrollbar
   "Scrolls without drawing a scrollbar; the wheel, touch and keys still work."
+style Style cursor cursor Cursor
+  "The mouse pointer over a hit box and the hits inside it, as CSS cursor
+  does; CursorAuto (zero) points at buttons and links, shows the text cursor
+  over inputs and selectable text, and the arrow elsewhere."
 
 style TextStyle klass class go=Class "Class names registered with define_text_class (Go Ui.TextClass), separated by spaces."
 style TextStyle size f32 FontSize

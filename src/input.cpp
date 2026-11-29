@@ -533,6 +533,27 @@ bool Engine::text_at(float x, float y, uint64_t root, uint64_t &found_root, Text
   return true;
 }
 
+bool Engine::text_under(float x, float y, int32_t within) const {
+  const float px = x * dpr, py = y * dpr;
+  for (const SelectText &text : select_texts_) {
+    const Node &node = nodes[static_cast<size_t>(text.node)];
+    if (!node.line_count || px < static_cast<float>(text.clip.x) || px >= static_cast<float>(text.clip.x + text.clip.w) ||
+        py < static_cast<float>(text.clip.y) || py >= static_cast<float>(text.clip.y + text.clip.h))
+      continue;
+    const float size = node.font_size > 0 ? node.font_size : kDefaultFontSize;
+    const float line_height = line_height_for(size) * dpr;
+    const float down = py - text_top(node);
+    if (down < 0 || down >= line_height * static_cast<float>(node.line_count)) continue;
+    const TextLine &line = lines[node.line_first + static_cast<uint32_t>(down / line_height)];
+    const float left = line_left(node, line);
+    if (px < left || px >= left + line.width) continue;
+    if (within < 0) return true;
+    for (int32_t i = text.node; i >= 0; i = nodes[static_cast<size_t>(i)].parent)
+      if (i == within) return true;
+  }
+  return false;
+}
+
 void Engine::select_word(uint64_t root, TextPoint at, bool whole) {
   const auto node = std::find_if(nodes.begin(), nodes.end(), [&](const Node &n) { return n.id == at.node && n.kind == KindText; });
   if (node == nodes.end()) return;

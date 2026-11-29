@@ -2,7 +2,7 @@
 
 package qui
 
-const wireVersion = 29
+const wireVersion = 30
 
 const (
 	opEnd            = 0
@@ -73,6 +73,7 @@ const (
 	opNoScrollbar    = 65
 	opImageShared    = 66
 	opKey            = 67
+	opCursor         = 68
 )
 
 const (
@@ -158,6 +159,17 @@ const (
 	RoleMenu     Role = 8
 	RoleMenuItem Role = 9
 	RoleButton   Role = 10
+)
+
+const (
+	CursorAuto       Cursor = 0
+	CursorArrow      Cursor = 1
+	CursorPointer    Cursor = 2
+	CursorText       Cursor = 3
+	CursorResizeX    Cursor = 4
+	CursorResizeY    Cursor = 5
+	CursorNotAllowed Cursor = 6
+	CursorMove       Cursor = 7
 )
 
 const (

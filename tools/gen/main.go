@@ -308,6 +308,10 @@ func cpp(s spec) string {
 		fmt.Fprintf(&b, "inline constexpr uint8_t Role%s = %d;\n", v.name, v.value)
 	}
 	b.WriteString("\n")
+	for _, v := range s.groups["cursor"] {
+		fmt.Fprintf(&b, "inline constexpr uint8_t Cursor%s = %d;\n", v.name, v.value)
+	}
+	b.WriteString("\n")
 	for i, theme := range s.themes {
 		fmt.Fprintf(&b, "inline constexpr uint8_t %s = %d;\n", theme, i)
 	}
@@ -359,6 +363,10 @@ func goSource(s spec) string {
 		fmt.Fprintf(&b, "\tRole%s Role = %d\n", v.name, v.value)
 	}
 	b.WriteString(")\n\nconst (\n")
+	for _, v := range s.groups["cursor"] {
+		fmt.Fprintf(&b, "\tCursor%s Cursor = %d\n", v.name, v.value)
+	}
+	b.WriteString(")\n\nconst (\n")
 	for i, theme := range s.themes {
 		fmt.Fprintf(&b, "\t%s Theme = %d\n", theme, i)
 	}
@@ -393,7 +401,7 @@ func js(s spec) string {
 	fmt.Fprintf(&b, "export const Version = %d;\n\n", s.version)
 	for _, e := range []struct{ group, name string }{
 		{"op", "Op"}, {"kind", "Kind"}, {"dir", "Dir"}, {"size", "Size"},
-		{"fit", "Fit"}, {"span", "Span"}, {"align", "Align"}, {"role", "Role"}, {"flag", "Flag"}, {"key", "Key"}, {"mod", "Mod"}, {"gesture", "Gesture"},
+		{"fit", "Fit"}, {"span", "Span"}, {"align", "Align"}, {"role", "Role"}, {"cursor", "Cursor"}, {"flag", "Flag"}, {"key", "Key"}, {"mod", "Mod"}, {"gesture", "Gesture"},
 	} {
 		fmt.Fprintf(&b, "export const %s = {", e.name)
 		for i, v := range s.groups[e.group] {
@@ -580,6 +588,7 @@ var styleTypes = map[string]struct{ cpp, cppInit, goType string }{
 	"align":    {"uint8_t", " = 0", "Align"},
 	"gestures": {"uint8_t", " = 0", "Gestures"},
 	"role":     {"uint8_t", " = 0", "Role"},
+	"cursor":   {"uint8_t", " = 0", "Cursor"},
 	"pos":      {"bool", " = false", "bool"},
 	"flag":     {"bool", " = false", "bool"},
 	"on":       {"bool", " = false", "bool"},
@@ -703,7 +712,7 @@ inline void color_width(std::vector<uint8_t> &b, uint8_t op, Color color, float 
 				fmt.Fprintf(&b, "  if (%s != 0) f32(b, %s, %s);\n", v, o, v)
 			case "motion":
 				fmt.Fprintf(&b, "  if (%s != 0 && !reduce_motion) f32(b, %s, %s);\n", v, o, v)
-			case "align", "gestures", "role":
+			case "align", "gestures", "role", "cursor":
 				fmt.Fprintf(&b, "  if (%s) u8(b, %s, %s);\n", v, o, v)
 			case "i32":
 				fmt.Fprintf(&b, "  if (%s) u32(b, %s, static_cast<uint32_t>(%s));\n", v, o, v)
@@ -743,7 +752,7 @@ inline void color_width(std::vector<uint8_t> &b, uint8_t op, Color color, float 
 				fmt.Fprintf(&b, "  if (%s.mode == wire::SizeFit) %s = %s;\n", v, v, w)
 			case "f32", "motion":
 				fmt.Fprintf(&b, "  if (%s == 0) %s = %s;\n", v, v, w)
-			case "align", "gestures", "role", "i32", "color":
+			case "align", "gestures", "role", "cursor", "i32", "color":
 				fmt.Fprintf(&b, "  if (!%s) %s = %s;\n", v, v, w)
 			case "string":
 				fmt.Fprintf(&b, "  if (%s.empty()) %s = %s;\n", v, v, w)
@@ -801,7 +810,7 @@ func goStyle(s spec) string {
 				fmt.Fprintf(&b, "\tif %s != 0 {\n\t\tu.f32Op(%s, %s)\n\t}\n", v, o, v)
 			case "motion":
 				fmt.Fprintf(&b, "\tif %s != 0 && !u.reduceMotion {\n\t\tu.f32Op(%s, %s)\n\t}\n", v, o, v)
-			case "align", "gestures", "role":
+			case "align", "gestures", "role", "cursor":
 				fmt.Fprintf(&b, "\tif %s != 0 {\n\t\tu.u8Op(%s, uint8(%s))\n\t}\n", v, o, v)
 			case "i32", "color":
 				fmt.Fprintf(&b, "\tif %s != 0 {\n\t\tu.u32Op(%s, uint32(%s))\n\t}\n", v, o, v)
@@ -838,7 +847,7 @@ func goStyle(s spec) string {
 			switch sf.typ {
 			case "size":
 				fmt.Fprintf(&b, "\tif %s.mode == sizeFit {\n\t\t%s = %s\n\t}\n", v, v, w)
-			case "f32", "motion", "align", "gestures", "role", "i32", "color":
+			case "f32", "motion", "align", "gestures", "role", "cursor", "i32", "color":
 				fmt.Fprintf(&b, "\tif %s == 0 {\n\t\t%s = %s\n\t}\n", v, v, w)
 			case "string":
 				fmt.Fprintf(&b, "\tif %s == \"\" {\n\t\t%s = %s\n\t}\n", v, v, w)

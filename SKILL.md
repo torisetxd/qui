@@ -96,7 +96,7 @@ The loop: print the outline, take selectors from it, drive, then assert with `wa
 
 A point is `x,y` in logical pixels or a selector, which aims at the center of the node's visible part: `@key` (the `Key` or id string the node was opened with), `"exact text"` or `~text` (any case), matched against text, label or placeholder. Parts after a space must be inside the one before (`@sidebar "Settings"`), and `[n]` keeps the nth match from 0. A selector step waits until its node is on screen and not covered by another hit box; a coordinate step does not wait, so start a coordinate-only script with `wait:20`.
 
-Steps: `click:P`, `dblclick:P`, `rclick:P`, `down:P`, `up:P`, `move:P`, `drag:P,P`, `wheel:P,amount` (negative scrolls down), `type:text`, `key:ctrl+shift+left`, `ime:text`, `dragover:P`, `drop:P,path`; touch: `tap:P`, `longpress:P`, `swipe:P,P,ms`, `pinch:P,spread0,spread1`, `touch:P`, `touchmove:P`, `touchup:P`. Checks: `wait:frames`, `wait:sel` (until on screen), `gone:sel`, `find:sel` (prints matches), `shot:path`, `tree:path` (or `-`).
+Steps: `click:P`, `dblclick:P`, `rclick:P`, `down:P`, `up:P`, `move:P`, `drag:P,P`, `wheel:P,amount` (negative scrolls down), `type:text`, `key:ctrl+shift+left`, `ime:text`, `dragover:P`, `drop:P,path`; touch: `tap:P`, `longpress:P`, `swipe:P,P,ms`, `pinch:P,spread0,spread1`, `touch:P`, `touchmove:P`, `touchup:P`. Checks: `wait:frames`, `wait:sel` (until on screen), `gone:sel`, `find:sel` (prints matches), `cursor:name` (until the mouse shows that cursor: `arrow pointer text resizex resizey notallowed move`), `shot:path`, `tree:path` (or `-`).
 
 A malformed step exits 2 before the first frame. A step that times out exits 1 after printing why (no match, off screen, or covered by which node) and the similar nodes on screen, and writes `QUI_SHOT` and `QUI_TREE` first. A node that exists but is clipped needs a `wheel:` over its scroller first.
 
@@ -121,6 +121,7 @@ A strict flexbox subset that maps directly to CSS.
 - `Wrap: true` on a `Row` flows children onto new lines (tags, chips, reactions); `Gap` spaces both ways and `Justify`/`Align` apply per line.
 - Button labels are centered. `Justify: Between` left-aligns one, `Justify: End` right-aligns it.
 - `Scroll: true` scrolls vertically and needs a bounded height. Use `List` for long content.
+- `Cursor` picks the mouse pointer over a `Hit` box and the hits inside it, as CSS `cursor` inherits: give clickable boxes `CursorPointer` and resize handles `CursorResizeX`/`CursorResizeY`. Unset, buttons, links, switches, sliders and menu items point, inputs and the glyphs of selectable text show the text cursor, and the rest shows the arrow.
 - `Z` sets paint and hit order among siblings. Use it to raise overlapping panels: unlike reordering children, it keeps their scroll position and focus on the web. Give overlapping panels `Hit: true` so the pointer and wheel stop at them.
 
 - `Gradient: qui.Gradient{From, To, Angle}` fills a box; on `TextStyle` it colors the letters across the text box (keep such text fit-width). Angles are CSS degrees. `Shadow: qui.BoxShadow{Color, Blur, Y}` paints outside the box, so a bright color with no `Y` is a glow. `TextStyle.Tracking` is letter spacing in px; large headings look best around `-0.04 * Size`.
@@ -128,7 +129,7 @@ A strict flexbox subset that maps directly to CSS.
 - `ScrollTo: &offset` sets a `Scroll` box's offset for that frame. Animate it yourself for smooth anchors, and stop sending it when done so the user can scroll. A zero-height `Hit` box inside the scroller reports its viewport-relative `Y` even offscreen, which gives you scroll position, reveal-on-scroll and scroll-spy. Web scrolling does not wake the loop, so run a ticker calling `ui.Wake()` for those.
 
 <!-- gen:fields -->
-`Style` in the order C++ designated initializers need: `klass w h min_w max_w min_h max_h pad gap align justify absolute x y z bg fg border border_w radius opacity gradient shadow clip scroll hit scroll_to gestures role label key select wrap no_select ease hover_bg drag fixed no_scrollbar`. Go: `Class W H MinW MaxW MinH MaxH Pad Gap Align Justify Absolute X Y Z Bg Fg Border BorderW Radius Opacity Gradient Shadow Clip Scroll Hit ScrollTo Gestures Role Label Key Select Wrap NoSelect Ease HoverBg Drag Fixed NoScrollbar`.
+`Style` in the order C++ designated initializers need: `klass w h min_w max_w min_h max_h pad gap align justify absolute x y z bg fg border border_w radius opacity gradient shadow clip scroll hit scroll_to gestures role label key select wrap no_select ease hover_bg drag fixed no_scrollbar cursor`. Go: `Class W H MinW MaxW MinH MaxH Pad Gap Align Justify Absolute X Y Z Bg Fg Border BorderW Radius Opacity Gradient Shadow Clip Scroll Hit ScrollTo Gestures Role Label Key Select Wrap NoSelect Ease HoverBg Drag Fixed NoScrollbar Cursor`.
 
 `TextStyle` in the order C++ designated initializers need: `klass size bold mono ellipsis color w align role gradient tracking`. Go: `Class Size Bold Mono Ellipsis Color W Align Role Gradient Tracking`.
 <!-- /gen:fields -->

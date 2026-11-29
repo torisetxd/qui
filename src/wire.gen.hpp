@@ -7,7 +7,7 @@ namespace qui {
 
 namespace wire {
 
-inline constexpr uint8_t kVersion = 29;
+inline constexpr uint8_t kVersion = 30;
 inline constexpr int kThemeCount = 4;
 inline constexpr int kTokenCount = 19;
 
@@ -80,6 +80,7 @@ enum Op : uint8_t {
   OpNoScrollbar = 65,
   OpImageShared = 66,
   OpKey = 67,
+  OpCursor = 68,
 };
 
 enum Kind : uint8_t {
@@ -193,6 +194,15 @@ inline constexpr uint8_t RoleSlider = 7;
 inline constexpr uint8_t RoleMenu = 8;
 inline constexpr uint8_t RoleMenuItem = 9;
 inline constexpr uint8_t RoleButton = 10;
+
+inline constexpr uint8_t CursorAuto = 0;
+inline constexpr uint8_t CursorArrow = 1;
+inline constexpr uint8_t CursorPointer = 2;
+inline constexpr uint8_t CursorText = 3;
+inline constexpr uint8_t CursorResizeX = 4;
+inline constexpr uint8_t CursorResizeY = 5;
+inline constexpr uint8_t CursorNotAllowed = 6;
+inline constexpr uint8_t CursorMove = 7;
 
 inline constexpr uint8_t Slate = 0;
 inline constexpr uint8_t Midnight = 1;

@@ -203,9 +203,12 @@ struct HitEntry {
   float x = 0, y = 0, w = 0, h = 0;
   float cx0 = 0, cy0 = 0, cx1 = 0, cy1 = 0;
   bool press = false, scroll = false, focusable = false, scrollbar = false, link = false;
+  // What picks the mouse pointer: the node's own cursor, and whether it is an
+  // input or a button-like box that points by default.
+  bool input = false, button = false;
   float thumb_y = 0, thumb_h = 0;
-  int32_t scroll_parent = -1, parent = -1;
-  uint8_t gestures = 0, role = 0;
+  int32_t scroll_parent = -1, parent = -1, node = -1;
+  uint8_t gestures = 0, role = 0, cursor = 0;
 };
 
 struct ScrollState {
@@ -294,6 +297,9 @@ class Engine {
   // Finds the selectable text under a point, or with `root` set, the nearest
   // text of that subtree, so a drag past the text keeps extending.
   bool text_at(float x, float y, uint64_t root, uint64_t &found_root, TextPoint &out) const;
+  // Whether a point is over the glyphs of selectable text, inside the node at
+  // index `within` when it is not -1, for the text cursor.
+  bool text_under(float x, float y, int32_t within) const;
   void select_word(uint64_t root, TextPoint at, bool whole);
   std::string selected_text();
   void resolve_selection();

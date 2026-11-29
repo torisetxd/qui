@@ -1289,6 +1289,7 @@ void Engine::paint_text(const Node &node, float opacity, IRect clip, float dx, f
           hit.cy1 = static_cast<float>(clip.y + clip.h) / dpr;
           hit.press = true;
           hit.link = true;
+          hit.node = static_cast<int32_t>(&node - nodes.data());
           hit.scroll_parent = scroll_parent_;
           hit.parent = hit_parent_;
           hits.push_back(hit);
@@ -1387,6 +1388,10 @@ void Engine::paint_node(int index, float opacity, IRect clip) {
     hit.press = node.hit != 0;
     hit.scroll = node.scroll || node.kind == KindList || (node.kind == KindInput && node.multiline);
     hit.focusable = node.kind == KindButton || node.kind == KindInput || node.role == RoleButton || node.role == RoleSwitch || node.role == RoleSlider || node.role == RoleMenu || node.role == RoleMenuItem;
+    hit.input = node.kind == KindInput;
+    hit.button = node.kind == KindButton || node.role == RoleButton || node.role == RoleLink || node.role == RoleSwitch || node.role == RoleSlider || node.role == RoleMenuItem;
+    hit.cursor = node.cursor;
+    hit.node = index;
     hit.scroll_parent = scroll_parent_;
     hit.parent = hit_parent_;
     hit.gestures = node.gestures;

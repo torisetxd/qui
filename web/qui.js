@@ -1,4 +1,4 @@
-import { Align, Dir, Fit, Flag, Gesture, Key, Kind, Mod, Op, Role, Size, Themes, Tokens, Version, decodeProps } from "./wire.gen.js";
+import { Align, Cursor, Dir, Fit, Flag, Gesture, Key, Kind, Mod, Op, Role, Size, Themes, Tokens, Version, decodeProps } from "./wire.gen.js";
 
 const HEADER = 64;
 const SLOT = 56;
@@ -93,6 +93,11 @@ class Reader {
     return out;
   }
 }
+
+const cursorCss = {
+  [Cursor.Arrow]: "default", [Cursor.Pointer]: "pointer", [Cursor.Text]: "text", [Cursor.ResizeX]: "ew-resize",
+  [Cursor.ResizeY]: "ns-resize", [Cursor.NotAllowed]: "not-allowed", [Cursor.Move]: "move",
+};
 
 function color(value) {
   if ((value & 0x00ffffff) === 0 && value >>> 24 !== 0) return `var(--qui-${Tokens[value >>> 24] || `T${value >>> 24}`})`;
@@ -284,6 +289,7 @@ function css(node, parent) {
   if (node.radius) s += `border-radius:${node.radius}px;`;
   if (node.opacity) s += `opacity:${node.opacity};`;
   if (node.hoverBg) s += `--qui-hover:${color(node.hoverBg)};`;
+  if (node.cursor) s += `cursor:${cursorCss[node.cursor] ?? "default"};`;
   if (node.ease) s += `transition:${["background-color", "color", "border-color", "border-radius", "opacity", "box-shadow"].map((p) => `${p} ${node.ease}ms cubic-bezier(.33,1,.68,1)`).join(",")};`;
   if (node.clip) s += "overflow:hidden;";
   if (node.scroll) s += "overflow-y:auto;pointer-events:auto;";
