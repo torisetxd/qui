@@ -56,6 +56,7 @@ struct NodeProps {
   uint8_t align = 0;
   uint8_t justify = 0;
   uint8_t hit = 0;
+  uint8_t cursor = 0;
   uint8_t gestures = 0;
   uint8_t weight = 0;
   uint8_t fit = 0;
@@ -110,6 +111,7 @@ bool decode_props(uint8_t op, NodeProps &n, Reader &in) {
     case wire::OpHit: n.hit = in.template read<uint8_t>(); return true;
     case wire::OpEase: n.ease = in.template read<float>(); return true;
     case wire::OpHoverBg: n.hover_bg = in.template read<uint32_t>(); return true;
+    case wire::OpCursor: n.cursor = in.template read<uint8_t>(); return true;
     case wire::OpDrag: n.drag = true; return true;
     case wire::OpWrap: n.wrap = true; return true;
     case wire::OpGestures: n.gestures = in.template read<uint8_t>(); return true;

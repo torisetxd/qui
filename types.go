@@ -5,8 +5,11 @@ type (
 	Align uint8
 	Role  uint8
 	Theme uint8
-	Key   uint32
-	Mods  uint32
+	// Cursor is the mouse pointer shown over a hit box. CursorAuto picks it from
+	// what is under the pointer.
+	Cursor uint8
+	Key    uint32
+	Mods   uint32
 	// Gestures selects what a box recognizes. Combine GesturePanX, GesturePanY
 	// and GesturePinch, and add GestureTouchOnly to ignore the mouse.
 	Gestures uint8

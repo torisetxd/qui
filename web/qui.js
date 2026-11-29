@@ -1,4 +1,4 @@
-import { Align, Dir, Fit, Flag, Gesture, Key, Kind, Mod, Op, Role, Size, Themes, Tokens, Version, decodeProps } from "./wire.gen.js";
+import { Align, Cursor, Dir, Fit, Flag, Gesture, Key, Kind, Mod, Op, Role, Size, Themes, Tokens, Version, decodeProps } from "./wire.gen.js";
 
 const HEADER = 64;
 const SLOT = 56;
@@ -46,6 +46,7 @@ const baseCss = `
 .qui-btn:active { box-shadow: inset 0 0 0 999px var(--qui-Active); }
 .qui-btn:focus-visible, .qui-root [role=button]:focus-visible, .qui-root [role=switch]:focus-visible, .qui-root [role=slider]:focus-visible { outline: 2px solid var(--qui-Accent); outline-offset: 1px; }
 .qui-root div[role=button] { cursor: pointer; }
+.qui-root.qui-pressing, .qui-root.qui-pressing * { cursor: var(--qui-press-cursor) !important; }
 .qui-root div[role=button]:not(.qui-hoverbg):hover { box-shadow: inset 0 0 0 999px var(--qui-Hover); }
 .qui-root div[role=button]:active { box-shadow: inset 0 0 0 999px var(--qui-Active); }
 .qui-icon { display: block; flex: none; }
@@ -93,6 +94,11 @@ class Reader {
     return out;
   }
 }
+
+const cursorCss = {
+  [Cursor.Arrow]: "default", [Cursor.Pointer]: "pointer", [Cursor.Text]: "text", [Cursor.ResizeX]: "ew-resize",
+  [Cursor.ResizeY]: "ns-resize", [Cursor.NotAllowed]: "not-allowed", [Cursor.Move]: "move",
+};
 
 function color(value) {
   if ((value & 0x00ffffff) === 0 && value >>> 24 !== 0) return `var(--qui-${Tokens[value >>> 24] || `T${value >>> 24}`})`;
@@ -284,6 +290,7 @@ function css(node, parent) {
   if (node.radius) s += `border-radius:${node.radius}px;`;
   if (node.opacity) s += `opacity:${node.opacity};`;
   if (node.hoverBg) s += `--qui-hover:${color(node.hoverBg)};`;
+  if (node.cursor) s += `cursor:${cursorCss[node.cursor] ?? "default"};`;
   if (node.ease) s += `transition:${["background-color", "color", "border-color", "border-radius", "opacity", "box-shadow"].map((p) => `${p} ${node.ease}ms cubic-bezier(.33,1,.68,1)`).join(",")};`;
   if (node.clip) s += "overflow:hidden;";
   if (node.scroll) s += "overflow-y:auto;pointer-events:auto;";
@@ -306,7 +313,7 @@ function css(node, parent) {
   if (node.kind === Kind.Text || node.kind === Kind.Button || node.kind === Kind.Input) {
     const size = node.fontSize || 14;
     s += `font-size:${size}px;line-height:${Math.ceil(size * 1.4)}px;`;
-    s += node.weight ? "font-weight:600;" : "font-weight:400;";
+    s += `font-weight:${node.weight === 1 ? 600 : node.weight ? node.weight * 100 : 400};`;
     if (node.mono) s += "font-family:var(--qui-mono);";
     if (node.tracking) s += `letter-spacing:${node.tracking}px;`;
     if (node.ellipsis) s += "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
@@ -657,6 +664,12 @@ class Patcher {
       const el = target(e) ?? null;
       const press = { id: e.pointerId, target: e.target, el, touch: e.pointerType === "touch", startX: e.clientX, startY: e.clientY, x: e.clientX, y: e.clientY, dragging: false, claimed: false, samples: [{ t: e.timeStamp, x: e.clientX, y: e.clientY }] };
       this.press = press;
+      // A press keeps the cursor it started with until release, as natively.
+      const cursor = press.touch ? "auto" : getComputedStyle(e.target).cursor;
+      if (cursor && cursor !== "auto") {
+        this.root.style.setProperty("--qui-press-cursor", cursor);
+        this.root.classList.add("qui-pressing");
+      }
       if (!el) return;
       const inScroller = press.touch && [...ancestors(e.target, this.root)].some((node) => node.__scroller);
       if (inScroller) press.showTimer = setTimeout(() => flag(el, Flag.Pressed, true), PRESS_DELAY_MS);
@@ -671,6 +684,7 @@ class Patcher {
         press.pinch = null;
       }
       if (!press || e.pointerId !== press.id) return;
+      this.root.classList.remove("qui-pressing");
       this.down = false;
       this.requestFrame();
       this.press = null;

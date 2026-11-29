@@ -25,6 +25,7 @@ struct Face {
 #if defined(_WIN32)
 constexpr Face kSans[] = {{"segoeui.ttf"}, {"arial.ttf"}, {"tahoma.ttf"}};
 constexpr Face kSansBold[] = {{"seguisb.ttf"}, {"segoeuib.ttf"}, {"arialbd.ttf"}, {"tahomabd.ttf"}};
+constexpr Face kSansMedium[] = {{"SegUIVar.ttf", 500}, {"segoeui.ttf"}, {"arial.ttf"}, {"tahoma.ttf"}};
 constexpr Face kMono[] = {{"consola.ttf"}, {"cour.ttf"}, {"lucon.ttf"}};
 constexpr Face kMonoBold[] = {{"consolab.ttf"}, {"courbd.ttf"}, {"lucon.ttf"}};
 constexpr const char *kEmoji[] = {"seguiemj.ttf"};
@@ -32,6 +33,7 @@ constexpr const char *kPreferred[] = {"segoeui.ttf", "seguisym.ttf", "msyh.ttc",
 #else
 constexpr Face kSans[] = {{"Roboto-Regular.ttf", 400}, {"NotoSans-Regular.ttf"}, {"DroidSans.ttf"}};
 constexpr Face kSansBold[] = {{"Roboto-Regular.ttf", 600}, {"Roboto-Medium.ttf"}, {"NotoSans-Bold.ttf"}, {"DroidSans-Bold.ttf"}};
+constexpr Face kSansMedium[] = {{"Roboto-Regular.ttf", 500}, {"Roboto-Medium.ttf"}, {"NotoSans-Medium.ttf"}, {"NotoSans-Regular.ttf"}, {"DroidSans.ttf"}};
 constexpr Face kMono[] = {{"DroidSansMono.ttf"}, {"CutiveMono.ttf"}};
 constexpr Face kMonoBold[] = {{"DroidSansMono.ttf"}, {"CutiveMono.ttf"}};
 constexpr const char *kEmoji[] = {"NotoColorEmoji.ttf", "NotoColorEmojiFlags.ttf"};
@@ -133,11 +135,25 @@ bool covers(const Ranges &ranges, uint32_t codepoint) {
   return it != ranges.begin() && std::prev(it)->second >= codepoint;
 }
 
+bool varies_weight(const std::string &path) {
+  FT_Face face = nullptr;
+  if (!library() || FT_New_Face(library(), path.c_str(), 0, &face) != 0) return false;
+  const bool variable = FT_HAS_MULTIPLE_MASTERS(face);
+  FT_Done_Face(face);
+  return variable;
+}
+
+// A face listed with a weight other than regular is only taken when it is a
+// variable font that can be set to that weight; a static file at that name
+// is passed over for the dedicated face after it.
 template <size_t N>
 SystemFont first_present(const Face (&faces)[N]) {
   for (const Face &face : faces)
-    for (const Installed &entry : installed())
-      if (same_name(std::filesystem::path(entry.path).filename().string(), face.file)) return {entry.path, 0, face.weight};
+    for (const Installed &entry : installed()) {
+      if (!same_name(std::filesystem::path(entry.path).filename().string(), face.file)) continue;
+      if (face.weight > 0 && face.weight != 400 && !varies_weight(entry.path)) break;
+      return {entry.path, 0, face.weight};
+    }
   return {};
 }
 
@@ -145,8 +161,10 @@ SystemFont first_present(const Face (&faces)[N]) {
 
 void init_system_fonts() {}
 
-SystemFont system_font(bool mono, bool bold) {
-  SystemFont font = mono ? (bold ? first_present(kMonoBold) : first_present(kMono)) : (bold ? first_present(kSansBold) : first_present(kSans));
+SystemFont system_font(bool mono, int weight) {
+  const bool bold = weight >= 600;
+  SystemFont font = mono ? (bold ? first_present(kMonoBold) : first_present(kMono))
+                         : (bold ? first_present(kSansBold) : weight >= 500 ? first_present(kSansMedium) : first_present(kSans));
   if (!font.path.empty()) return font;
   if (!installed().empty()) return {installed().front().path};
   return {};

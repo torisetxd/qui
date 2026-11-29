@@ -92,6 +92,10 @@ struct Style {
   bool fixed = false;
   // Scrolls without drawing a scrollbar; the wheel, touch and keys still work.
   bool no_scrollbar = false;
+  // The mouse pointer over a hit box and the hits inside it, as CSS cursor
+  // does; CursorAuto (zero) points at buttons and links, shows the text cursor
+  // over inputs and selectable text, and the arrow elsewhere.
+  uint8_t cursor = 0;
 };
 
 struct TextStyle {
@@ -108,6 +112,9 @@ struct TextStyle {
   uint8_t role = 0;
   Gradient gradient{};
   float tracking = 0;
+  // A CSS weight in hundreds, such as 5 for medium; bold is 6. Natively the
+  // regular, medium and bold faces are used.
+  uint8_t weight = 0;
 };
 
 inline constexpr int32_t kOverlayZ = 1 << 20;
@@ -296,6 +303,9 @@ class Ui {
   std::string selected_text() const;
   // Eases mouse wheel steps. Browsers smooth the wheel themselves.
   void set_smooth_scroll(bool on);
+  // Scales the whole interface on top of the display scale, like a browser's
+  // zoom. Browsers zoom the page themselves.
+  void set_zoom(float zoom);
   void minimize_window();
   void toggle_maximized();
   // Closes the window as its close button would, ending the frame loop unless

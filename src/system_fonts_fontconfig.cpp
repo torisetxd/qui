@@ -24,7 +24,7 @@ SystemFont match(const char *family, int weight, FcCharSet *charset) {
     FcChar8 *file = nullptr;
     if (FcPatternGetString(found, FC_FILE, 0, &file) == FcResultMatch) {
       font.path = reinterpret_cast<const char *>(file);
-      if (charset) FcPatternGetInteger(found, FC_INDEX, 0, &font.index);
+      FcPatternGetInteger(found, FC_INDEX, 0, &font.index);
     }
     FcPatternDestroy(found);
   }
@@ -38,8 +38,8 @@ void init_system_fonts() {
   if (!FcInit()) std::fprintf(stderr, "font: Fontconfig initialization failed\n");
 }
 
-SystemFont system_font(bool mono, bool bold) {
-  return match(mono ? "monospace" : "sans-serif", bold ? FC_WEIGHT_SEMIBOLD : FC_WEIGHT_REGULAR, nullptr);
+SystemFont system_font(bool mono, int weight) {
+  return match(mono ? "monospace" : "sans-serif", weight >= 600 ? FC_WEIGHT_SEMIBOLD : weight >= 500 ? FC_WEIGHT_MEDIUM : FC_WEIGHT_REGULAR, nullptr);
 }
 
 std::vector<SystemFont> fallback_fonts(uint32_t codepoint, bool emoji) {

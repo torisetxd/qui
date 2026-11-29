@@ -209,6 +209,10 @@ func (u *Ui) SelectedText() string { return u.app.SelectedText() }
 // SetSmoothScroll eases mouse wheel steps toward their target. Off by default.
 func (u *Ui) SetSmoothScroll(on bool) { u.app.SetSmoothScroll(on) }
 
+// SetZoom scales the whole interface on top of the display scale, as a
+// browser's zoom does. 1 by default.
+func (u *Ui) SetZoom(zoom float32) { u.app.SetZoom(zoom) }
+
 func (u *Ui) submit() { u.app.Submit(u.buf) }
 
 func (u *Ui) wait() []byte { return u.app.Wait() }

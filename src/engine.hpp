@@ -203,9 +203,12 @@ struct HitEntry {
   float x = 0, y = 0, w = 0, h = 0;
   float cx0 = 0, cy0 = 0, cx1 = 0, cy1 = 0;
   bool press = false, scroll = false, focusable = false, scrollbar = false, link = false;
+  // What picks the mouse pointer: the node's own cursor, and whether it is an
+  // input or a button-like box that points by default.
+  bool input = false, button = false;
   float thumb_y = 0, thumb_h = 0;
-  int32_t scroll_parent = -1, parent = -1;
-  uint8_t gestures = 0, role = 0;
+  int32_t scroll_parent = -1, parent = -1, node = -1;
+  uint8_t gestures = 0, role = 0, cursor = 0;
 };
 
 struct ScrollState {
@@ -294,6 +297,9 @@ class Engine {
   // Finds the selectable text under a point, or with `root` set, the nearest
   // text of that subtree, so a drag past the text keeps extending.
   bool text_at(float x, float y, uint64_t root, uint64_t &found_root, TextPoint &out) const;
+  // Whether a point is over the glyphs of selectable text, inside the node at
+  // index `within` when it is not -1, for the text cursor.
+  bool text_under(float x, float y, int32_t within) const;
   void select_word(uint64_t root, TextPoint at, bool whole);
   std::string selected_text();
   void resolve_selection();
@@ -407,7 +413,7 @@ class Engine {
   std::string describe(int32_t index) const;
 
  private:
-  SystemFont sans_regular_, sans_bold_, mono_regular_, mono_bold_;
+  SystemFont sans_regular_, sans_medium_, sans_bold_, mono_regular_, mono_bold_;
   std::unordered_map<uint64_t, FontInstanceId> font_cache_;
   int32_t scroll_parent_ = -1, hit_parent_ = -1;
   std::vector<float> visual_;
@@ -424,7 +430,8 @@ class Engine {
   float line_left(const Node &node, const TextLine &line) const;
 
   FontInstanceId font_for(const Node &node);
-  FontInstanceId font_for(const Node &node, bool bold, bool mono, bool italic = false);
+  // `face` is 0 regular, 1 medium or 2 bold.
+  FontInstanceId font_for(const Node &node, int face, bool mono, bool italic = false);
   const ShapedLine &shape_paragraph(const Node &node, std::string_view para, uint32_t para_byte);
   uint32_t resolve(uint32_t color) const;
   void intrinsic_width(Node &node);
