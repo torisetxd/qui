@@ -135,11 +135,25 @@ bool covers(const Ranges &ranges, uint32_t codepoint) {
   return it != ranges.begin() && std::prev(it)->second >= codepoint;
 }
 
+bool varies_weight(const std::string &path) {
+  FT_Face face = nullptr;
+  if (!library() || FT_New_Face(library(), path.c_str(), 0, &face) != 0) return false;
+  const bool variable = FT_HAS_MULTIPLE_MASTERS(face);
+  FT_Done_Face(face);
+  return variable;
+}
+
+// A face listed with a weight other than regular is only taken when it is a
+// variable font that can be set to that weight; a static file at that name
+// is passed over for the dedicated face after it.
 template <size_t N>
 SystemFont first_present(const Face (&faces)[N]) {
   for (const Face &face : faces)
-    for (const Installed &entry : installed())
-      if (same_name(std::filesystem::path(entry.path).filename().string(), face.file)) return {entry.path, 0, face.weight};
+    for (const Installed &entry : installed()) {
+      if (!same_name(std::filesystem::path(entry.path).filename().string(), face.file)) continue;
+      if (face.weight > 0 && face.weight != 400 && !varies_weight(entry.path)) break;
+      return {entry.path, 0, face.weight};
+    }
   return {};
 }
 

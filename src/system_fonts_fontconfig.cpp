@@ -24,7 +24,7 @@ SystemFont match(const char *family, int weight, FcCharSet *charset) {
     FcChar8 *file = nullptr;
     if (FcPatternGetString(found, FC_FILE, 0, &file) == FcResultMatch) {
       font.path = reinterpret_cast<const char *>(file);
-      if (charset) FcPatternGetInteger(found, FC_INDEX, 0, &font.index);
+      FcPatternGetInteger(found, FC_INDEX, 0, &font.index);
     }
     FcPatternDestroy(found);
   }
