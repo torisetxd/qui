@@ -886,7 +886,7 @@ struct qui_app {
       if (hit.input) return CursorText;
       if (hit.link || hit.button) return CursorPointer;
     }
-    return engine.text_under(pointer_x, pointer_y, at >= 0 ? hits[static_cast<size_t>(at)].node : -1) ? CursorText : CursorArrow;
+    return engine.text_under(pointer_x, pointer_y) ? CursorText : CursorArrow;
   }
 
   void update_cursor() {

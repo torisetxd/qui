@@ -297,9 +297,9 @@ class Engine {
   // Finds the selectable text under a point, or with `root` set, the nearest
   // text of that subtree, so a drag past the text keeps extending.
   bool text_at(float x, float y, uint64_t root, uint64_t &found_root, TextPoint &out) const;
-  // Whether a point is over the glyphs of selectable text, inside the node at
-  // index `within` when it is not -1, for the text cursor.
-  bool text_under(float x, float y, int32_t within) const;
+  // Whether a point is over the glyphs of selectable text that nothing
+  // painted later covers, for the text cursor.
+  bool text_under(float x, float y) const;
   void select_word(uint64_t root, TextPoint at, bool whole);
   std::string selected_text();
   void resolve_selection();
@@ -421,7 +421,13 @@ class Engine {
   struct SelectText {
     int32_t node = -1;
     IRect clip;
+    // How many hits there were when the text was painted: those after it
+    // are painted over it.
+    uint32_t hits_before = 0;
   };
+  // Whether a hit box painted after the text takes presses at x, y, as a
+  // popup over it does; the text's own links do not count.
+  bool covered(const SelectText &text, float x, float y) const;
   std::vector<SelectText> select_texts_;
   int32_t sel_root_ = -1, sel_lo_ = -1, sel_hi_ = -1;
   uint32_t sel_lo_byte_ = 0, sel_hi_byte_ = 0;
