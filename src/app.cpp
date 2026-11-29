@@ -548,7 +548,8 @@ struct qui_app {
     SDL_GetWindowSizeInPixels(window, &w, &h);
     pixel_w = std::max(1, w);
     pixel_h = std::max(1, h);
-    if (env("QUI_DPR").empty()) dpr = std::max(0.25f, SDL_GetWindowDisplayScale(window)) * zoom;
+    const std::string forced = env("QUI_DPR");
+    dpr = (forced.empty() ? std::max(0.25f, SDL_GetWindowDisplayScale(window)) : std::stof(forced)) * zoom;
     logical_w = static_cast<float>(pixel_w) / dpr;
     logical_h = static_cast<float>(pixel_h) / dpr;
     SDL_Rect safe{};
