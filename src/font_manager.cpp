@@ -263,6 +263,9 @@ bool paint_color_glyph(hb_font_t *font, uint32_t glyph, std::vector<uint8_t> &pi
 #endif
 }
 
+// Size of a color emoji fallback relative to the text it sits in.
+constexpr float kEmojiScale = 1.3f;
+
 bool emoji_presentation(uint32_t codepoint) {
   return (codepoint >= 0x1f000 && codepoint <= 0x1faff) ||
          (codepoint >= 0x2600 && codepoint <= 0x27ff) ||
@@ -298,6 +301,17 @@ FontInstanceId FontManager::font_for_codepoint(FontInstanceId preferred,
     if (candidate && has_codepoint(candidate, codepoint) &&
         (!emoji || FT_HAS_COLOR(fonts_[candidate - 1]->face))) {
       result = candidate;
+      // A color emoji face draws its picture inside a padded em square, so at
+      // the text's size it reads smaller than the letters beside it. Draw it
+      // larger, about as tall as an inline image; the painter centers color
+      // glyphs in the line, so the line height does not change.
+      if (FT_HAS_COLOR(fonts_[candidate - 1]->face)) {
+        const FontInstanceId larger =
+            load_font_face(font.path, font.index, pixel_size * kEmojiScale,
+                           ligatures_enabled, subpixel_text, font.weight);
+        if (larger)
+          result = larger;
+      }
       break;
     }
   }
