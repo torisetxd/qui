@@ -1178,7 +1178,10 @@ void Engine::paint_text(const Node &node, float opacity, IRect clip, float dx, f
     const CachedGlyph *glyph = fonts.get_glyph(g.font, g.glyph_id, quarter);
     if (!glyph || !glyph->has_bitmap) return;
     const float gx = position + static_cast<float>(glyph->bitmap_left);
-    const float gy = std::round(y + (line_height - ink) / 2 + metrics->ascender - g.y_offset) - static_cast<float>(glyph->bitmap_top);
+    // Color glyphs (emoji) are centered in the line like inline images, since
+    // their fallback face is drawn larger than the text around them.
+    const float gy = glyph->color_bitmap ? std::round(y + (line_height - static_cast<float>(glyph->bitmap_height)) / 2)
+                                         : std::round(y + (line_height - ink) / 2 + metrics->ascender - g.y_offset) - static_cast<float>(glyph->bitmap_top);
     const IRect bounds{static_cast<int>(gx), static_cast<int>(gy), static_cast<int>(glyph->bitmap_width), static_cast<int>(glyph->bitmap_height)};
     if (intersect(bounds, clip).empty()) return;
     uint32_t glyph_rgba = rgba;
