@@ -150,6 +150,33 @@ func (u *Ui) Image(key string, s Style, fit ...ImageFit) Response {
 	return u.lookup(id)
 }
 
+// Crop is the part of a picture an image shows, as fractions of its width and
+// height. Fit treats that part as the whole picture, so zooming in costs only
+// the box's pixels.
+type Crop struct {
+	X0, Y0, X1, Y1 float32
+}
+
+// ImageCrop draws the Crop part of a loaded picture, fitted like Image.
+func (u *Ui) ImageCrop(key string, s Style, fit ImageFit, crop Crop) Response {
+	id := u.open(kindImage, s.Key)
+	u.u8(opImg)
+	u.u64(mixString(0, key))
+	if fit != FitCover {
+		u.u8Op(opFit, uint8(fit))
+	}
+	if crop != (Crop{0, 0, 1, 1}) {
+		u.u8(opCrop)
+		u.f32(crop.X0)
+		u.f32(crop.Y0)
+		u.f32(crop.X1)
+		u.f32(crop.Y1)
+	}
+	u.emitStyle(&s)
+	u.u8(opEnd)
+	return u.lookup(id)
+}
+
 func (u *Ui) flushImages() {
 	if len(u.pendingImgs) == 0 {
 		return

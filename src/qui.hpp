@@ -126,6 +126,13 @@ struct Svg {
   }
 };
 
+// The part of a picture an image shows, as fractions of its width and height.
+// Fit treats that part as the whole picture, so zooming in costs only the
+// box's pixels.
+struct Crop {
+  float x0 = 0, y0 = 0, x1 = 1, y1 = 1;
+};
+
 struct RichResult {
   std::string_view hovered{}, clicked{}, right_clicked{};
 };
@@ -470,11 +477,18 @@ class Ui {
   // Draws a loaded picture. With no w and h it takes the image's pixel size; with
   // only a width it keeps the aspect ratio. `radius` clips it, so a square with
   // radius = size / 2 is a circle.
-  Response image(std::string_view key, Style style = {}, uint8_t fit = wire::FitCover) {
+  Response image(std::string_view key, Style style = {}, uint8_t fit = wire::FitCover, Crop crop = {}) {
     const uint64_t id = open(wire::KindImage, style.key);
     u8(wire::OpImg);
     u64(mix(0, key.data(), key.size()));
     if (fit != wire::FitCover) u8_op(wire::OpFit, fit);
+    if (crop.x0 != 0 || crop.y0 != 0 || crop.x1 != 1 || crop.y1 != 1) {
+      u8(wire::OpCrop);
+      f32(crop.x0);
+      f32(crop.y0);
+      f32(crop.x1);
+      f32(crop.y1);
+    }
     emit_style(style);
     u8(wire::OpEnd);
     return lookup(id);

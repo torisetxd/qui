@@ -179,6 +179,13 @@ struct Svg {
   static constexpr uint64_t hash(std::string_view s);
 };
 
+// The part of a picture an image shows, as fractions of its width and height.
+// Fit treats that part as the whole picture, so zooming in costs only the
+// box's pixels.
+struct Crop {
+  float x0 = 0, y0 = 0, x1 = 1, y1 = 1;
+};
+
 struct RichResult {
   std::string_view hovered{}, clicked{}, right_clicked{};
 };
@@ -394,7 +401,7 @@ class Ui {
   // Draws a loaded picture. With no w and h it takes the image's pixel size; with
   // only a width it keeps the aspect ratio. `radius` clips it, so a square with
   // radius = size / 2 is a circle.
-  Response image(std::string_view key, Style style = {}, uint8_t fit = wire::FitCover);
+  Response image(std::string_view key, Style style = {}, uint8_t fit = wire::FitCover, Crop crop = {});
 
   // Draws an SVG fitted inside w by h, 20px square unless set, in fg (Ink when
   // unset). With a label it is an image for assistive tech; without one it is

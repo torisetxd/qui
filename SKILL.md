@@ -218,7 +218,7 @@ if !ui.HasImage("avatar:42") {
 ui.Image("avatar:42", qui.Style{W: qui.Px(40), H: qui.Px(40), Radius: 20, Clip: true})
 ```
 
-`LoadImage` sends pixels once under your key, so load them off the render path as they arrive (decode on a thread, then `Wake`). `Image(key, style, fit)` refers to it by key; `FitCover` (default) crops, `FitContain` letterboxes, `FitStretch` distorts; add `| FitPixelated` or `| FitBicubic` to change how it upscales (bilinear by default). With no size it uses the pixel size, with only `W` it keeps the aspect ratio. Radius rounds the corners and a square with `Radius = W/2` is a circle. The engine resamples to the on-screen size and keeps its own copy, so load images near the size you show them. On the web it is a `<canvas>`. C++: `ui.load_image(key, w, h, rgba)`, `ui.has_image(key)`, `ui.image(key, style, fit)`.
+`LoadImage` sends pixels once under your key, so load them off the render path as they arrive (decode on a thread, then `Wake`). `Image(key, style, fit)` refers to it by key; `FitCover` (default) crops, `FitContain` letterboxes, `FitStretch` distorts; add `| FitPixelated` or `| FitBicubic` to change how it upscales (bilinear by default). With no size it uses the pixel size, with only `W` it keeps the aspect ratio. Radius rounds the corners and a square with `Radius = W/2` is a circle. The engine resamples to the on-screen size and keeps its own copy, so load images near the size you show them. On the web it is a `<canvas>`. `ImageCrop(key, style, fit, qui.Crop{X0, Y0, X1, Y1})` shows only that part of the picture (fractions of its size), which is how to zoom without a larger copy. C++: `ui.load_image(key, w, h, rgba)`, `ui.has_image(key)`, `ui.image(key, style, fit, {x0, y0, x1, y1})`.
 
 ## Icons
 
@@ -288,7 +288,7 @@ if r.Swipe == qui.SwipeLeft {
 }
 ```
 
-- `GesturePanX`, `GesturePanY`, `GesturePinch`; add `GestureTouchOnly` to ignore the mouse. Read `PanStart Panning PanEnd DX DY VX VY Swipe`, and `Pinching Scale`, where `zoom *= r.Scale` is always safe and `PointerX/Y` is the pinch center.
+- `GesturePanX`, `GesturePanY`, `GesturePinch`; add `GestureTouchOnly` to ignore the mouse. Ctrl+wheel pinches, and so does the plain wheel with `GestureWheel`. Read `PanStart Panning PanEnd DX DY VX VY Swipe`, and `Pinching Scale`, where `zoom *= r.Scale` is always safe and `PointerX/Y` is the pinch center.
 - The innermost box that accepts the press's dominant axis wins, and a scroller that can still move counts on the vertical axis. A `Hit` box inside a drawer or scroller only gets touch `Dragging` if nothing claims the axis, so give sliders and reorder handles their own `Gestures`.
 - Any `Hit` box reports `DoubleTapped`, and `LongPressed` for touch. A long press also sets `RightClicked`, so one handler covers context menus.
 

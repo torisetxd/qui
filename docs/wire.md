@@ -56,7 +56,7 @@ The stream starts with `Frame` and then holds nodes in pre-order. A node is
 | `Cursor` 68 | `cursor:u8` | The mouse pointer over this `Hit` box and the hits inside it that set none: `Arrow` 1, `Pointer` 2, `Text` 3, `ResizeX` 4, `ResizeY` 5, `NotAllowed` 6 or `Move` 7. `Auto` 0 shows the pointer over buttons, links, switches, sliders and menu items, the text cursor over inputs and selectable text, and the arrow elsewhere. A press keeps its cursor until release. On the web it is CSS `cursor`. |
 | `Drag` 63 | none | A press on this box, outside the hit boxes inside it, moves the window. Native desktop only; it is for windows opened borderless (`qui_set_borderless`). Native only; the browser ignores it. |
 | `Wrap` 55 | none | On a `Row`: flows children onto new lines. |
-| `Gestures` 44 | `gestures:u8` | Mask of `PanX`, `PanY`, `Pinch` and `TouchOnly`. |
+| `Gestures` 44 | `gestures:u8` | Mask of `PanX`, `PanY`, `Pinch`, `TouchOnly` and `Wheel`. |
 | `Role` 23 | `role:u8` | On the web it picks the element. `Button` on a `Hit` box: takes focus, clicks on Enter and Space, gets the hover and press tints like a `Button` node, and is role=button on the web. |
 | `Label` 24 | `label:str` | The accessible name. |
 | `Key` 67 | `key_name:str` | The key the node was opened with. Sent only when bit 0 of the results header's `debug` field is set, as offscreen runs do, so `QUI_TREE` and `QUI_DRIVE` selectors can name nodes. Native only; the browser ignores it. |
@@ -84,6 +84,7 @@ The stream starts with `Frame` and then holds nodes in pre-order. A node is
 | `Focus` 38 | `focus_mode:u8` | 1 to focus on first appearance, 2 to focus now. |
 | `Img` 47 | `image:u64` | The image an `Image` node shows, or the SVG an `Icon` node shows. |
 | `Fit` 48 | `fit:u8` | `Cover` 0, `Contain` 1, `Stretch` 2, plus `Pixelated` 16 or `Bicubic` 32. |
+| `Crop` 69 | `crop_x0:f32` `crop_y0:f32` `crop_x1:f32` `crop_y1:f32` | On an `Image`: the part of the picture to show, as fractions of its width and height (left, top, right, bottom). `Fit` then treats that part as the whole picture, so a zoomed view only costs the box's pixels. On the web it is `object-view-box`. |
 <!-- /gen:ops -->
 
 A color is `0xRRGGBBAA`. A theme token is `token << 24` with the low 24 bits

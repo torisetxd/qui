@@ -2,7 +2,7 @@
 # Run `go run ./tools/gen` after editing; `go run ./tools/gen -check` fails
 # when a generated file is stale.
 
-version 30
+version 31
 
 kind Box 0
 kind Text 1
@@ -154,7 +154,7 @@ op Drag 63 +drag web=skip
   Native desktop only; it is for windows opened borderless
   (`qui_set_borderless`)."
 op Wrap 55 +wrap "On a `Row`: flows children onto new lines."
-op Gestures 44 gestures:u8 "Mask of `PanX`, `PanY`, `Pinch` and `TouchOnly`."
+op Gestures 44 gestures:u8 "Mask of `PanX`, `PanY`, `Pinch`, `TouchOnly` and `Wheel`."
 op Role 23 role:u8 native=custom
   "On the web it picks the element. `Button` on a `Hit` box: takes focus,
   clicks on Enter and Space, gets the hover and press tints like a `Button`
@@ -210,6 +210,11 @@ op Focus 38 focus_mode:u8 native=custom "1 to focus on first appearance, 2 to fo
 
 op Img 47 image:u64 web=custom "The image an `Image` node shows, or the SVG an `Icon` node shows."
 op Fit 48 fit:u8 "`Cover` 0, `Contain` 1, `Stretch` 2, plus `Pixelated` 16 or `Bicubic` 32."
+op Crop 69 crop_x0:f32 crop_y0:f32 crop_x1:f32 crop_y1:f32 +has_crop
+  "On an `Image`: the part of the picture to show, as fractions of its width
+  and height (left, top, right, bottom). `Fit` then treats that part as the
+  whole picture, so a zoomed view only costs the box's pixels. On the web it
+  is `object-view-box`."
 
 # style <Struct> <field> <type> [Op] [go=Name] ["doc"]
 #
@@ -297,6 +302,7 @@ gesture PanX 1
 gesture PanY 2
 gesture Pinch 4
 gesture TouchOnly 8
+gesture Wheel 16
 
 key Backspace 8
 key Tab 9

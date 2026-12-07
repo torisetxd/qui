@@ -7,7 +7,7 @@ namespace qui {
 
 namespace wire {
 
-inline constexpr uint8_t kVersion = 30;
+inline constexpr uint8_t kVersion = 31;
 inline constexpr int kThemeCount = 4;
 inline constexpr int kTokenCount = 19;
 
@@ -81,6 +81,7 @@ enum Op : uint8_t {
   OpImageShared = 66,
   OpKey = 67,
   OpCursor = 68,
+  OpCrop = 69,
 };
 
 enum Kind : uint8_t {
@@ -275,5 +276,6 @@ inline constexpr uint8_t GesturePanX = 1;
 inline constexpr uint8_t GesturePanY = 2;
 inline constexpr uint8_t GesturePinch = 4;
 inline constexpr uint8_t GestureTouchOnly = 8;
+inline constexpr uint8_t GestureWheel = 16;
 
 }  // namespace qui

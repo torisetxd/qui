@@ -2,7 +2,7 @@
 
 package qui
 
-const wireVersion = 30
+const wireVersion = 31
 
 const (
 	opEnd            = 0
@@ -74,6 +74,7 @@ const (
 	opImageShared    = 66
 	opKey            = 67
 	opCursor         = 68
+	opCrop           = 69
 )
 
 const (
@@ -252,4 +253,5 @@ const (
 	GesturePanY      Gestures = 2
 	GesturePinch     Gestures = 4
 	GestureTouchOnly Gestures = 8
+	GestureWheel     Gestures = 16
 )

@@ -1783,6 +1783,7 @@ struct Engine::Resampler {
     std::span<const uint8_t> rgba;
     uint32_t sw = 0, sh = 0;
     CropRect crop;
+    ImageView view;
     int dw = 0, dh = 0;
     uint8_t sampling = 0;
     std::vector<uint8_t> pixels;
@@ -1880,12 +1881,12 @@ void Engine::drain_resamples() {
     region.in_flight = false;
     const auto source = images.find(job.source);
     if (source == images.end() || job.version > source->second.version) continue;
-    if (region.ok && region.source == job.source && region.version >= job.version) continue;
-    store_region(region, job.source, job.version, job.dw, job.dh, std::move(job.pixels), true);
+    if (region.ok && region.source == job.source && region.version >= job.version && region.view == job.view) continue;
+    store_region(region, job.source, job.version, job.view, job.dw, job.dh, std::move(job.pixels), true);
   }
 }
 
-void Engine::store_region(ImageRegion &region, uint64_t key, uint64_t version, int dw, int dh, std::vector<uint8_t> &&pixels, bool premultiplied) {
+void Engine::store_region(ImageRegion &region, uint64_t key, uint64_t version, ImageView view, int dw, int dh, std::vector<uint8_t> &&pixels, bool premultiplied) {
   if (region.ok && (region.source != key || region.w != dw || region.h != dh)) {
     fonts.release_rgba(region.region, region.alloc_w, region.alloc_h);
     region.ok = false;
@@ -1895,6 +1896,7 @@ void Engine::store_region(ImageRegion &region, uint64_t key, uint64_t version, i
   }
   region.source = key;
   region.version = version;
+  region.view = view;
   region.last_used = frame_number;
   region.written = frame_number;
   region.w = dw;
@@ -1910,24 +1912,32 @@ void Engine::damage_image(const ImageRegion &region, const Instance &instance) {
   image_damage_ = unite(image_damage_, IRect{static_cast<int>(std::floor(instance.x)), static_cast<int>(std::floor(instance.y)), static_cast<int>(std::ceil(instance.w)) + 1, static_cast<int>(std::ceil(instance.h)) + 1});
 }
 
-const Engine::ImageRegion &Engine::image_region(const Node &node, int box_w, int box_h) {
-  return image_region_for(node.image, node.fit, box_w, box_h);
+ImageView Engine::image_view(const Node &node) {
+  if (!node.has_crop) return {};
+  ImageView view{std::clamp(node.crop_x0, 0.f, 1.f), std::clamp(node.crop_y0, 0.f, 1.f), std::clamp(node.crop_x1, 0.f, 1.f), std::clamp(node.crop_y1, 0.f, 1.f)};
+  if (!(view.x1 > view.x0) || !(view.y1 > view.y0)) return {};
+  return view;
 }
 
-const Engine::ImageRegion &Engine::image_region_for(uint64_t key, uint8_t fit, int box_w, int box_h) {
+const Engine::ImageRegion &Engine::image_region(const Node &node, int box_w, int box_h) {
+  return image_region_for(node.image, node.fit, box_w, box_h, image_view(node));
+}
+
+const Engine::ImageRegion &Engine::image_region_for(uint64_t key, uint8_t fit, int box_w, int box_h, ImageView view) {
   static const ImageRegion none;
   const auto source = images.find(key);
   if (source == images.end() || box_w <= 0 || box_h <= 0) return none;
   const ImageSource &img = source->second;
   const uint64_t cache_key = (key * 1099511628211ull) ^ (static_cast<uint64_t>(box_w) << 40) ^ (static_cast<uint64_t>(box_h) << 20) ^ fit;
   const auto hit = image_regions.find(cache_key);
-  if (hit != image_regions.end() && hit->second.source == key && hit->second.version == img.version) {
+  if (hit != image_regions.end() && hit->second.source == key && hit->second.version == img.version && hit->second.view == view) {
     hit->second.last_used = frame_number;
     return hit->second;
   }
 
-  const float sw = static_cast<float>(img.w), sh = static_cast<float>(img.h);
-  CropRect crop{0, 0, sw, sh};
+  const float left = view.x0 * static_cast<float>(img.w), top = view.y0 * static_cast<float>(img.h);
+  const float sw = (view.x1 - view.x0) * static_cast<float>(img.w), sh = (view.y1 - view.y0) * static_cast<float>(img.h);
+  CropRect crop{left, top, left + sw, top + sh};
   int dw = box_w, dh = box_h;
   const uint8_t sampling = fit & (FitPixelated | FitBicubic);
   fit &= 3;
@@ -1938,7 +1948,7 @@ const Engine::ImageRegion &Engine::image_region_for(uint64_t key, uint8_t fit, i
   } else if (fit == FitCover) {
     const float scale = std::max(static_cast<float>(box_w) / sw, static_cast<float>(box_h) / sh);
     const float view_w = static_cast<float>(box_w) / scale, view_h = static_cast<float>(box_h) / scale;
-    crop = {(sw - view_w) / 2, (sh - view_h) / 2, (sw + view_w) / 2, (sh + view_h) / 2};
+    crop = {left + (sw - view_w) / 2, top + (sh - view_h) / 2, left + (sw + view_w) / 2, top + (sh + view_h) / 2};
   }
   const int shown_w = dw, shown_h = dh;
   constexpr int kMaxSide = static_cast<int>(FontManager::max_rgba_side());
@@ -1958,7 +1968,7 @@ const Engine::ImageRegion &Engine::image_region_for(uint64_t key, uint8_t fit, i
       if (!resampler_) resampler_ = std::make_unique<Resampler>(on_async);
       region.in_flight = true;
       ++stat_async_resamples;
-      resampler_->push({cache_key, key, img.version, img.owner, img.pixels, img.w, img.h, crop, dw, dh, sampling, {}});
+      resampler_->push({cache_key, key, img.version, img.owner, img.pixels, img.w, img.h, crop, view, dw, dh, sampling, {}});
     }
     return region;
   }
@@ -1966,7 +1976,7 @@ const Engine::ImageRegion &Engine::image_region_for(uint64_t key, uint8_t fit, i
   std::vector<uint8_t> pixels = take_pixel_buffer(static_cast<size_t>(dw) * static_cast<size_t>(dh) * 4);
   const auto resample_began = std::chrono::steady_clock::now();
   resample(img.pixels, img.w, img.h, crop, dw, dh, sampling, pixels);
-  store_region(region, key, img.version, dw, dh, std::move(pixels));
+  store_region(region, key, img.version, view, dw, dh, std::move(pixels));
   sync_resample_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - resample_began).count();
   return region;
 }
@@ -2037,7 +2047,8 @@ void Engine::paint_image(const Node &node, float x0, float y0, float w, float h,
     const auto source = images.find(node.image);
     if (source == images.end() || box_w <= 0 || box_h <= 0 || source->second.w == 0 || source->second.h == 0) return;
     const ImageSource &img = source->second;
-    const float sw = static_cast<float>(img.w), sh = static_cast<float>(img.h);
+    const ImageView view = image_view(node);
+    const float sw = (view.x1 - view.x0) * static_cast<float>(img.w), sh = (view.y1 - view.y0) * static_cast<float>(img.h);
     const uint8_t fit = node.fit & 3;
     const uint8_t sampling = node.fit & (FitPixelated | FitBicubic);
     int shown_w = box_w, shown_h = box_h;
@@ -2054,6 +2065,10 @@ void Engine::paint_image(const Node &node, float x0, float y0, float w, float h,
       v0 = (sh - view_h) / (2.f * sh);
       v1 = (sh + view_h) / (2.f * sh);
     }
+    u0 = view.x0 + u0 * (view.x1 - view.x0);
+    u1 = view.x0 + u1 * (view.x1 - view.x0);
+    v0 = view.y0 + v0 * (view.y1 - view.y0);
+    v1 = view.y0 + v1 * (view.y1 - view.y0);
     const float dx = inner_x + static_cast<float>(box_w - shown_w) / 2, dy = inner_y + static_cast<float>(box_h - shown_h) / 2;
     const auto tint = static_cast<uint32_t>(std::clamp(alpha, 0.f, 1.f) * 255.f + 0.5f);
     uint32_t flags = InstTexture;

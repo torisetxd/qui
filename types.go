@@ -11,7 +11,8 @@ type (
 	Key    uint32
 	Mods   uint32
 	// Gestures selects what a box recognizes. Combine GesturePanX, GesturePanY
-	// and GesturePinch, and add GestureTouchOnly to ignore the mouse.
+	// and GesturePinch, and add GestureTouchOnly to ignore the mouse. Ctrl+wheel
+	// pinches; with GestureWheel the plain wheel does too instead of scrolling.
 	Gestures uint8
 )
 

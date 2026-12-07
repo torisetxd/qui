@@ -279,6 +279,12 @@ struct Interaction {
   uint64_t scrollbar = 0;
 };
 
+// The part of a source image a box shows, as fractions of its size.
+struct ImageView {
+  float x0 = 0, y0 = 0, x1 = 1, y1 = 1;
+  bool operator==(const ImageView &) const = default;
+};
+
 class Engine {
  public:
   Engine();
@@ -361,6 +367,7 @@ class Engine {
   void clear_pending_image_uploads();
   struct ImageRegion {
     AtlasRegion region;
+    ImageView view;
     int w = 0, h = 0;
     // The size to paint at. Larger than w and h when the box needs more pixels
     // than an atlas page holds, so the stored copy is stretched back up.
@@ -382,10 +389,11 @@ class Engine {
   std::unique_ptr<Resampler> resampler_;
   IRect image_damage_{};
   void drain_resamples();
-  void store_region(ImageRegion &region, uint64_t key, uint64_t version, int dw, int dh, std::vector<uint8_t> &&pixels, bool premultiplied = false);
+  void store_region(ImageRegion &region, uint64_t key, uint64_t version, ImageView view, int dw, int dh, std::vector<uint8_t> &&pixels, bool premultiplied = false);
   void damage_image(const ImageRegion &region, const Instance &instance);
+  static ImageView image_view(const Node &node);
   const ImageRegion &image_region(const Node &node, int box_w, int box_h);
-  const ImageRegion &image_region_for(uint64_t key, uint8_t fit, int box_w, int box_h);
+  const ImageRegion &image_region_for(uint64_t key, uint8_t fit, int box_w, int box_h, ImageView view = {});
   void evict_image_regions();
   void paint_image(const Node &node, float x0, float y0, float w, float h, float alpha, float radius, IRect clip);
   std::unordered_map<uint64_t, SvgIcon> svgs;

@@ -605,10 +605,9 @@ class Patcher {
       if (this.pinchWheelBound) return;
       this.pinchWheelBound = true;
       this.root.addEventListener("wheel", (e) => {
-        if (!e.ctrlKey) return;
         for (const el of ancestors(e.target, this.root)) {
           const gestures = el.__gestures ?? 0;
-          if (!(gestures & Gesture.Pinch) || (gestures & Gesture.TouchOnly)) continue;
+          if (!(gestures & Gesture.Pinch) || (gestures & Gesture.TouchOnly) || !(e.ctrlKey || (gestures & Gesture.Wheel))) continue;
           e.preventDefault();
           const state = entry(el);
           if (state) state.scale *= Math.exp(-Math.max(-10, Math.min(10, e.deltaY)) * 0.0095);
@@ -1034,6 +1033,7 @@ class Patcher {
       if (node.kind === Kind.Image) {
         el.style.objectFit = ["cover", "contain", "fill"][(node.fit ?? 0) & 3];
         el.style.imageRendering = (node.fit ?? 0) & Fit.Pixelated ? "pixelated" : "";
+        el.style.objectViewBox = node.hasCrop ? `inset(${node.cropY0 * 100}% ${(1 - node.cropX1) * 100}% ${(1 - node.cropY1) * 100}% ${node.cropX0 * 100}%)` : "";
       }
       if (node.kind === Kind.Input) this.patchField(el, node);
     }

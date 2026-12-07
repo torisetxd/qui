@@ -49,6 +49,10 @@ struct NodeProps {
   uint32_t prepend = 0;
   uint32_t jump = 0;
   float fps = 0;
+  float crop_x0 = 0;
+  float crop_y0 = 0;
+  float crop_x1 = 0;
+  float crop_y1 = 0;
   float pad[4] = {};
   uint8_t dir = 0;
   uint8_t w_mode = 0;
@@ -76,6 +80,7 @@ struct NodeProps {
   bool glide = false;
   bool password = false;
   bool passthrough_nav = false;
+  bool has_crop = false;
 };
 
 // Reads the payload of a node property op into `n` and returns true, or
@@ -135,6 +140,7 @@ bool decode_props(uint8_t op, NodeProps &n, Reader &in) {
     case wire::OpPassthroughNav: n.passthrough_nav = true; return true;
     case wire::OpImg: n.image = in.template read<uint64_t>(); return true;
     case wire::OpFit: n.fit = in.template read<uint8_t>(); return true;
+    case wire::OpCrop: n.crop_x0 = in.template read<float>(); n.crop_y0 = in.template read<float>(); n.crop_x1 = in.template read<float>(); n.crop_y1 = in.template read<float>(); n.has_crop = true; return true;
     default: return false;
   }
 }

@@ -1276,9 +1276,10 @@ struct qui_app {
 
   void wheel(float amount) {
     fling_id = 0;
-    if (SDL_GetModState() & SDL_KMOD_CTRL) {
+    {
+      const bool ctrl = SDL_GetModState() & SDL_KMOD_CTRL;
       capture_chain();
-      const auto link = std::find_if(chain.begin(), chain.end(), [](const Link &l) { return (l.gestures & GesturePinch) && !(l.gestures & GestureTouchOnly); });
+      const auto link = std::find_if(chain.begin(), chain.end(), [ctrl](const Link &l) { return (l.gestures & GesturePinch) && !(l.gestures & GestureTouchOnly) && (ctrl || (l.gestures & GestureWheel)); });
       if (link != chain.end()) {
         pinch_once = link->id;
         pinch_scale *= std::pow(1.1f, amount);
