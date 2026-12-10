@@ -526,6 +526,15 @@ FontInstanceId Engine::font_for(const Node &node, int face_weight, bool mono, bo
   const float size = (node.font_size > 0 ? node.font_size : kDefaultFontSize) * dpr;
   const int rounded = static_cast<int>(size + 0.5f);
   const uint64_t key = (static_cast<uint64_t>(rounded) << 5) | (static_cast<uint64_t>(face_weight) << 3) | (mono ? 2u : 0u) | (italic ? 4u : 0u);
+  if (!mono && !node.font_file.empty()) {
+    const uint64_t file_key = std::hash<std::string_view>{}(node.font_file) ^ (key * 0x9e3779b97f4a7c15ull);
+    auto it = file_font_cache_.find(file_key);
+    if (it == file_font_cache_.end()) {
+      const float weight = face_weight == 2 ? 700.0f : face_weight == 1 ? 500.0f : 400.0f;
+      it = file_font_cache_.emplace(file_key, fonts.load_font_face(std::string(node.font_file), 0, static_cast<float>(rounded), true, true, weight, italic)).first;
+    }
+    if (it->second) return it->second;
+  }
   if (const auto it = font_cache_.find(key); it != font_cache_.end()) return it->second;
   const SystemFont &face = mono ? (face_weight == 2 ? mono_bold_ : mono_regular_) : (face_weight == 2 ? sans_bold_ : face_weight == 1 ? sans_medium_ : sans_regular_);
   const FontInstanceId id = fonts.load_font_face(face.path, face.index, static_cast<float>(rounded), true, !mono, face.weight, italic);

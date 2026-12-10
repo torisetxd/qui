@@ -78,6 +78,9 @@ type TextStyle struct {
 	// A CSS weight in hundreds, such as 5 for medium; bold is 6. Natively the
 	// regular, medium and bold faces are used.
 	Weight uint8
+	// A font file path for this text, such as a downloaded display font. Native
+	// only; the web keeps its usual font.
+	Font string
 }
 
 func (u *Ui) encodeStyle(s *Style) {
@@ -326,6 +329,9 @@ func (u *Ui) encodeTextStyle(s *TextStyle) {
 	if s.Weight != 0 {
 		u.u8Op(opWeight, uint8(s.Weight))
 	}
+	if s.Font != "" {
+		u.str(opFont, s.Font)
+	}
 }
 
 // fill returns s with the fields left at zero taken from the class b.
@@ -356,6 +362,9 @@ func (s TextStyle) fill(b TextStyle) TextStyle {
 	}
 	if s.Weight == 0 {
 		s.Weight = b.Weight
+	}
+	if s.Font == "" {
+		s.Font = b.Font
 	}
 	return s
 }

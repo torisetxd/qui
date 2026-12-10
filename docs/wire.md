@@ -68,6 +68,7 @@ The stream starts with `Frame` and then holds nodes in pre-order. A node is
 | `Mono` 28 | none |  |
 | `Ellipsis` 29 | none |  |
 | `Tracking` 42 | `tracking:f32` | Extra advance per letter in logical px; turns ligatures off when nonzero. |
+| `Font` 70 | `font_file:str` | A font file to draw the text with, at its `FontSize` and `Weight` (the wght axis of a variable font). Characters it lacks, and a file that fails to load, fall back to the regular faces. `Mono` text and spans ignore it. Native only; the browser ignores it. |
 | `Virtual` 30 | `count:u32` `est:f32` `bottom:bool` | Makes a `List` virtual: item count, estimated row height, and whether it starts at the bottom. |
 | `Item` 31 | `item:u32` | The index of a list row. |
 | `Prepend` 50 | `prepend:u32` | On a `List`: items inserted at the front this frame; the engine shifts its scroll anchor and cached heights by that count. Native only; the browser ignores it. |

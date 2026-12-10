@@ -423,6 +423,8 @@ class Engine {
  private:
   SystemFont sans_regular_, sans_medium_, sans_bold_, mono_regular_, mono_bold_;
   std::unordered_map<uint64_t, FontInstanceId> font_cache_;
+  // Fonts from a text's `Font` file, keyed by the path's hash and font_cache_'s key; 0 when it failed to load.
+  std::unordered_map<uint64_t, FontInstanceId> file_font_cache_;
   int32_t scroll_parent_ = -1, hit_parent_ = -1;
   std::vector<float> visual_;
   RoundClip round_clip_;

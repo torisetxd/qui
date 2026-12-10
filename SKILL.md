@@ -133,7 +133,7 @@ A strict flexbox subset that maps directly to CSS.
 <!-- gen:fields -->
 `Style` in the order C++ designated initializers need: `klass w h min_w max_w min_h max_h pad gap align justify absolute x y z bg fg border border_w radius opacity gradient shadow clip scroll hit scroll_to gestures role label key select wrap no_select ease hover_bg drag fixed no_scrollbar cursor`. Go: `Class W H MinW MaxW MinH MaxH Pad Gap Align Justify Absolute X Y Z Bg Fg Border BorderW Radius Opacity Gradient Shadow Clip Scroll Hit ScrollTo Gestures Role Label Key Select Wrap NoSelect Ease HoverBg Drag Fixed NoScrollbar Cursor`.
 
-`TextStyle` in the order C++ designated initializers need: `klass size bold mono ellipsis color w align role gradient tracking weight`. Go: `Class Size Bold Mono Ellipsis Color W Align Role Gradient Tracking Weight`.
+`TextStyle` in the order C++ designated initializers need: `klass size bold mono ellipsis color w align role gradient tracking weight font`. Go: `Class Size Bold Mono Ellipsis Color W Align Role Gradient Tracking Weight Font`.
 <!-- /gen:fields -->
 Presets: `Body H1 H2 Small Code`.
 

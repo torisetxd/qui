@@ -14,6 +14,7 @@ struct NodeProps {
   std::string_view label;
   std::string_view key_name;
   std::string_view text;
+  std::string_view font_file;
   std::string_view src;
   std::string_view placeholder;
   uint64_t image = 0;
@@ -129,6 +130,7 @@ bool decode_props(uint8_t op, NodeProps &n, Reader &in) {
     case wire::OpMono: n.mono = true; return true;
     case wire::OpEllipsis: n.ellipsis = true; return true;
     case wire::OpTracking: n.tracking = in.template read<float>(); return true;
+    case wire::OpFont: n.font_file = in.str(); return true;
     case wire::OpVirtual: n.count = in.template read<uint32_t>(); n.est = in.template read<float>(); n.bottom = in.template read<uint8_t>() != 0; return true;
     case wire::OpPrepend: n.prepend = in.template read<uint32_t>(); return true;
     case wire::OpJump: n.jump = in.template read<uint32_t>(); n.has_jump = true; return true;

@@ -115,6 +115,9 @@ struct TextStyle {
   // A CSS weight in hundreds, such as 5 for medium; bold is 6. Natively the
   // regular, medium and bold faces are used.
   uint8_t weight = 0;
+  // A font file path for this text, such as a downloaded display font. Native
+  // only; the web keeps its usual font.
+  std::string_view font{};
 };
 
 inline constexpr int32_t kOverlayZ = 1 << 20;

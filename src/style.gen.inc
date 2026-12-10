@@ -79,6 +79,9 @@ struct TextStyle {
   // A CSS weight in hundreds, such as 5 for medium; bold is 6. Natively the
   // regular, medium and bold faces are used.
   uint8_t weight = 0;
+  // A font file path for this text, such as a downloaded display font. Native
+  // only; the web keeps its usual font.
+  std::string_view font{};
 };
 
 namespace gen {
@@ -223,6 +226,7 @@ inline void encode(std::vector<uint8_t> &b, const TextStyle &s, [[maybe_unused]]
   if (s.gradient.from || s.gradient.to) gradient(b, wire::OpGradient, s.gradient);
   if (s.tracking != 0) f32(b, wire::OpTracking, s.tracking);
   if (s.weight) u8(b, wire::OpWeight, s.weight);
+  if (!s.font.empty()) str(b, wire::OpFont, s.font);
 }
 
 // Fills the fields of `s` left at zero from the class `b`.
@@ -238,6 +242,7 @@ inline void merge(TextStyle &s, const TextStyle &b) {
   if (!s.gradient.from && !s.gradient.to) s.gradient = b.gradient;
   if (s.tracking == 0) s.tracking = b.tracking;
   if (!s.weight) s.weight = b.weight;
+  if (s.font.empty()) s.font = b.font;
 }
 
 }  // namespace gen

@@ -2,7 +2,7 @@
 # Run `go run ./tools/gen` after editing; `go run ./tools/gen -check` fails
 # when a generated file is stale.
 
-version 31
+version 32
 
 kind Box 0
 kind Text 1
@@ -183,6 +183,10 @@ op Weight 27 weight:u8
 op Mono 28 +mono
 op Ellipsis 29 +ellipsis
 op Tracking 42 tracking:f32 "Extra advance per letter in logical px; turns ligatures off when nonzero."
+op Font 70 font_file:str web=skip
+  "A font file to draw the text with, at its `FontSize` and `Weight` (the wght
+  axis of a variable font). Characters it lacks, and a file that fails to load,
+  fall back to the regular faces. `Mono` text and spans ignore it."
 
 op Virtual 30 count:u32 est:f32 bottom:bool "Makes a `List` virtual: item count, estimated row height, and whether it starts at the bottom."
 op Item 31 item:u32 native=custom "The index of a list row."
@@ -297,6 +301,9 @@ style TextStyle tracking f32 Tracking
 style TextStyle weight u8 Weight
   "A CSS weight in hundreds, such as 5 for medium; bold is 6. Natively the
   regular, medium and bold faces are used."
+style TextStyle font string Font
+  "A font file path for this text, such as a downloaded display font. Native
+  only; the web keeps its usual font."
 
 gesture PanX 1
 gesture PanY 2
