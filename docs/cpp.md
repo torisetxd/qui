@@ -239,12 +239,27 @@ struct Drawer {
   bool held = false, started = false;
 };
 
+// The mark at the end of a menu row: Radio for one choice among several,
+// Check for an on/off setting.
+enum class MenuMark : uint8_t { None, Radio, Check };
+
 struct MenuItem {
   std::string_view label{};
   // When set, replaces label after the first press; the item is chosen only by
   // the second.
   std::string_view confirm{};
   bool danger = false;
+  // A muted second line under the label, such as the value a setting has now.
+  std::string_view detail{};
+  // Drawn at the end of the row, filled when checked.
+  MenuMark mark = MenuMark::None;
+  bool checked = false;
+  // Draws a divider above the item.
+  bool separator = false;
+  // A submenu, one level deep. A popup opens it beside the row on hover, a
+  // press, Right or Enter; a sheet, or a popup with no room beside it, opens it
+  // in place under a Back row.
+  std::vector<MenuItem> items{};
 };
 
 // State of a context menu. Keep one per menu and open it with show.
@@ -253,6 +268,10 @@ struct Menu {
   float x = 0, y = 0;
   // Row positions are index+1, so 0 means none.
   int active = 0, hovered = 0, confirm = 0;
+  // The row whose submenu is open, and the active and hovered rows in it.
+  int open_sub = 0, sub_active = 0, sub_hovered = 0;
+  // When menu returns an item with a submenu, the index chosen in it; else -1.
+  int sub = -1;
   // Latched on the first frame: 1 for a popup, 2 for a sheet.
   uint8_t mode = 0;
   float header_h = 0;
@@ -433,6 +452,10 @@ class Ui {
 
   static void sheet_defaults(Style &s);
 
+  static const Svg &menu_check_svg();
+  static const Svg &menu_more_svg();
+  static const Svg &menu_back_svg();
+
   // Shows `text` beside the pointer while `show` is true, usually a response's hovered.
   void tooltip(bool show, std::string_view text, Style style = {});
 
@@ -449,9 +472,11 @@ class Ui {
 
   // Draws an open menu and returns the index of the chosen item, or -1. It closes
   // itself on a choice, a press outside it and Escape. The arrow keys, Home and
-  // End move through the items, Enter and Space choose, and focus returns to
-  // where it was when the menu closes. Without a klass, unset panel fields get
-  // the defaults. A header body, when given, is drawn above the rows.
+  // End move through the items, Enter and Space choose, Right opens a submenu
+  // and Left leaves it, and focus returns to where it was when the menu closes.
+  // A choice inside a submenu returns its item's index and sets m.sub. Without
+  // a klass, unset panel fields get the defaults. A header body, when given, is
+  // drawn above the rows.
   int menu(Menu &m, std::span<const MenuItem> items, Style s = {});
 
   template <class F>

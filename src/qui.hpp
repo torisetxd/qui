@@ -186,12 +186,27 @@ struct Drawer {
   bool held = false, started = false;
 };
 
+// The mark at the end of a menu row: Radio for one choice among several,
+// Check for an on/off setting.
+enum class MenuMark : uint8_t { None, Radio, Check };
+
 struct MenuItem {
   std::string_view label{};
   // When set, replaces label after the first press; the item is chosen only by
   // the second.
   std::string_view confirm{};
   bool danger = false;
+  // A muted second line under the label, such as the value a setting has now.
+  std::string_view detail{};
+  // Drawn at the end of the row, filled when checked.
+  MenuMark mark = MenuMark::None;
+  bool checked = false;
+  // Draws a divider above the item.
+  bool separator = false;
+  // A submenu, one level deep. A popup opens it beside the row on hover, a
+  // press, Right or Enter; a sheet, or a popup with no room beside it, opens it
+  // in place under a Back row.
+  std::vector<MenuItem> items{};
 };
 
 // State of a context menu. Keep one per menu and open it with show.
@@ -200,6 +215,10 @@ struct Menu {
   float x = 0, y = 0;
   // Row positions are index+1, so 0 means none.
   int active = 0, hovered = 0, confirm = 0;
+  // The row whose submenu is open, and the active and hovered rows in it.
+  int open_sub = 0, sub_active = 0, sub_hovered = 0;
+  // When menu returns an item with a submenu, the index chosen in it; else -1.
+  int sub = -1;
   // Latched on the first frame: 1 for a popup, 2 for a sheet.
   uint8_t mode = 0;
   float header_h = 0;
@@ -616,6 +635,19 @@ class Ui {
     if (s.radius == 0) s.radius = 16;
   }
 
+  static const Svg &menu_check_svg() {
+    static constexpr Svg svg{"<svg viewBox=\"0 0 24 24\"><path d=\"M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z\"/></svg>"};
+    return svg;
+  }
+  static const Svg &menu_more_svg() {
+    static constexpr Svg svg{"<svg viewBox=\"0 0 24 24\"><path d=\"M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z\"/></svg>"};
+    return svg;
+  }
+  static const Svg &menu_back_svg() {
+    static constexpr Svg svg{"<svg viewBox=\"0 0 24 24\"><path d=\"M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z\"/></svg>"};
+    return svg;
+  }
+
   // Shows `text` beside the pointer while `show` is true, usually a response's hovered.
   void tooltip(bool show, std::string_view text, Style style = {}) {
     if (!show || text.empty()) return;
@@ -685,9 +717,11 @@ class Ui {
 
   // Draws an open menu and returns the index of the chosen item, or -1. It closes
   // itself on a choice, a press outside it and Escape. The arrow keys, Home and
-  // End move through the items, Enter and Space choose, and focus returns to
-  // where it was when the menu closes. Without a klass, unset panel fields get
-  // the defaults. A header body, when given, is drawn above the rows.
+  // End move through the items, Enter and Space choose, Right opens a submenu
+  // and Left leaves it, and focus returns to where it was when the menu closes.
+  // A choice inside a submenu returns its item's index and sets m.sub. Without
+  // a klass, unset panel fields get the defaults. A header body, when given, is
+  // drawn above the rows.
   int menu(Menu &m, std::span<const MenuItem> items, Style s = {}) { return menu(m, items, s, nullptr); }
 
   template <class F>
@@ -695,8 +729,8 @@ class Ui {
     if (!m.open || items.empty()) return -1;
     if (!m.mode) m.mode = pointer_touch() && width() < kSheetBelow ? 2 : 1;
     const bool as_sheet = m.mode == 2;
-    constexpr float margin = 8;
-    const float row_height = as_sheet ? 48 : 32;
+    constexpr float margin = 8, beside_gap = 4, rule_h = 9;
+    const float row_height = as_sheet ? 48 : 32, detail_h = as_sheet ? 18 : 14;
     if (as_sheet) {
       s.w = fill();
       if (s.klass.empty()) sheet_defaults(s);
@@ -711,56 +745,206 @@ class Ui {
       if (!s.shadow.color) s.shadow = {Shadow, 16, 4};
     }
     s.role = RoleMenu;
+    s.hit = true;
 
-    const int count = static_cast<int>(items.size());
+    if (m.open_sub > static_cast<int>(items.size()) || (m.open_sub > 0 && items[static_cast<size_t>(m.open_sub - 1)].items.empty())) {
+      m.open_sub = m.sub_active = m.sub_hovered = 0;
+    }
+    // Where popup puts the panel, to tell whether a submenu fits beside it.
+    const float panel_w = s.w.mode == wire::SizePx ? s.w.value : 224;
+    float panel_x = m.x;
+    if (panel_x + panel_w > width()) panel_x -= panel_x + panel_w - width() + 8;
+    if (panel_x < 0) panel_x = 0;
+    const bool fits_right = panel_x + 2 * panel_w + beside_gap + margin <= width();
+    const bool beside = !as_sheet && (fits_right || panel_x - beside_gap - panel_w >= margin);
+    const bool flip = beside && !fits_right;
+    const bool drilled = m.open_sub > 0 && !beside;
+    const std::span<const MenuItem> shown = drilled ? std::span<const MenuItem>(items[static_cast<size_t>(m.open_sub - 1)].items) : items;
+    const std::span<const MenuItem> sub_items = beside && m.open_sub > 0 ? std::span<const MenuItem>(items[static_cast<size_t>(m.open_sub - 1)].items) : std::span<const MenuItem>();
+    const bool in_sub = !sub_items.empty() && m.sub_active > 0;
+    const auto item_h = [&](const MenuItem &item) {
+      return row_height + (item.detail.empty() ? 0.F : detail_h) + (item.separator ? rule_h : 0.F);
+    };
+    const auto list_h = [&](std::span<const MenuItem> list) {
+      float h = list.empty() ? 0.F : static_cast<float>(list.size() - 1) * s.gap;
+      for (const MenuItem &item : list) h += item_h(item);
+      return h;
+    };
+    const auto step = [&](int &at, int n) {
+      if (key_pressed(KeyDown)) at = at % n + 1;
+      else if (key_pressed(KeyUp)) at = at > 1 ? at - 1 : n;
+      else if (key_pressed(KeyHome)) at = 1;
+      else if (key_pressed(KeyEnd)) at = n;
+    };
+
+    const int count = static_cast<int>(shown.size());
     const int before = m.active;
-    if (key_pressed(KeyDown)) m.active = m.active % count + 1;
-    else if (key_pressed(KeyUp)) m.active = m.active > 1 ? m.active - 1 : count;
-    else if (key_pressed(KeyHome)) m.active = 1;
-    else if (key_pressed(KeyEnd)) m.active = count;
+    if (in_sub) {
+      step(m.sub_active, static_cast<int>(sub_items.size()));
+      if (key_pressed(KeyLeft)) m.sub_active = 0;
+    } else {
+      step(m.active, count);
+      const bool opens = !drilled && m.active > 0 && !shown[static_cast<size_t>(m.active - 1)].items.empty();
+      if (m.active != before && beside) {
+        m.open_sub = opens ? m.active : 0;
+        m.sub_active = 0;
+      }
+      if (opens && key_pressed(KeyRight)) {
+        m.open_sub = m.active;
+        m.sub_active = 1;
+        if (!beside) m.active = 1;
+        wake();
+      } else if (drilled && key_pressed(KeyLeft)) {
+        m.active = m.open_sub;
+        m.open_sub = m.sub_active = m.confirm = 0;
+        wake();
+      }
+    }
 
-    const float header_h = m.header_h > 0 ? m.header_h + s.gap : 0;
-    float panel_h = header_h + static_cast<float>(count) * row_height + static_cast<float>(count - 1) * s.gap + s.pad.top + s.pad.bottom;
+    const float header_h = m.header_h > 0 && !drilled ? m.header_h + s.gap : 0;
+    const float back_h = drilled ? row_height + s.gap : 0;
+    float panel_h = header_h + back_h + list_h(shown) + s.pad.top + s.pad.bottom;
     if (const float limit = as_sheet ? height() - kSheetTop : height() - 2 * margin; panel_h > limit) {
       panel_h = s.max_h = limit;
       s.scroll = true;
-      if (m.active != before) s.scroll_to = std::max(0.f, header_h + static_cast<float>(m.active - 1) * (row_height + s.gap) - (panel_h - row_height) / 2);
+      if (m.active != before && m.active > 0) {
+        float top = header_h + back_h;
+        for (int i = 0; i < m.active - 1; ++i) top += item_h(shown[static_cast<size_t>(i)]) + s.gap;
+        s.scroll_to = std::max(0.f, top - (panel_h - item_h(shown[static_cast<size_t>(m.active - 1)])) / 2);
+      }
     }
-    int chosen = -1, hovered = 0;
+    const float panel_y = std::max(margin, std::min(m.y, height() - panel_h - margin));
+
+    const auto draw_item = [&](const MenuItem &item, bool lit, bool focus, bool confirming, bool opens) {
+      if (item.separator) {
+        column({.w = fill(), .h = px(rule_h), .justify = Center}, [&] { column({.w = fill(), .h = px(1), .bg = Line}, [] {}); });
+      }
+      return row({.w = fill(), .h = px(item.detail.empty() ? row_height : row_height + detail_h), .pad = {0, as_sheet ? 12.0F : 8.0F}, .gap = 8, .align = Center, .bg = lit ? Hover : Color{0}, .radius = as_sheet ? 10.0F : 6.0F, .hit = true, .role = RoleMenuItem}, [&] {
+        if (focus) u8_op(wire::OpFocus, 2);
+        const TextStyle label{.size = as_sheet ? 16.0F : 0.0F, .ellipsis = true, .color = item.danger ? Danger : Ink, .w = fill()};
+        if (item.detail.empty()) {
+          text(confirming ? item.confirm : item.label, label);
+        } else {
+          column({.w = fill()}, [&] {
+            text(confirming ? item.confirm : item.label, label);
+            text(item.detail, {.size = as_sheet ? 13.0F : 12.0F, .ellipsis = true, .color = Muted, .w = fill()});
+          });
+        }
+        if (item.mark == MenuMark::Radio) {
+          column({.w = px(16), .h = px(16), .align = Center, .justify = Center, .border = item.checked ? Accent : Muted, .border_w = 2, .radius = 8}, [&] {
+            if (item.checked) column({.w = px(8), .h = px(8), .bg = Accent, .radius = 4}, [] {});
+          });
+        } else if (item.mark == MenuMark::Check) {
+          column({.w = px(16), .h = px(16), .align = Center, .justify = Center, .bg = item.checked ? Accent : Color{0}, .border = item.checked ? Accent : Muted, .border_w = 2, .radius = 4}, [&] {
+            if (item.checked) icon(menu_check_svg(), {.w = px(12), .fg = Background});
+          });
+        } else if (opens) {
+          icon(flip ? menu_back_svg() : menu_more_svg(), {.w = px(16), .fg = Muted});
+        }
+      });
+    };
+
+    int chosen = -1, chosen_sub = -1, hovered = 0, sub_hovered = 0;
+    float sub_y = panel_y;
     const auto rows = [&] {
-      if (m.active == 0) u8_op(wire::OpFocus, 2);
+      if (m.active == 0 && !in_sub) u8_op(wire::OpFocus, 2);
       if constexpr (!std::is_same_v<std::decay_t<F>, std::nullptr_t>) {
-        const Response drawn = column({.w = fill(), .hit = true}, header);
-        if (drawn.found && drawn.h != m.header_h) {
-          m.header_h = drawn.h;
+        if (!drilled) {
+          const Response drawn = column({.w = fill(), .hit = true}, header);
+          if (drawn.found && drawn.h != m.header_h) {
+            m.header_h = drawn.h;
+            wake();
+          }
+        }
+      }
+      if (drilled) {
+        const MenuItem &parent = items[static_cast<size_t>(m.open_sub - 1)];
+        const Response back = row({.w = fill(), .h = px(row_height), .pad = {0, as_sheet ? 12.0F : 8.0F}, .gap = 8, .align = Center, .radius = as_sheet ? 10.0F : 6.0F, .hit = true, .role = RoleMenuItem, .label = "Back"}, [&] {
+          icon(menu_back_svg(), {.w = px(16), .fg = Muted});
+          text(parent.label, {.size = as_sheet ? 16.0F : 0.0F, .bold = true, .ellipsis = true, .color = Ink, .w = fill()});
+        });
+        if (back.clicked) {
+          m.active = m.open_sub;
+          m.open_sub = m.sub_active = m.confirm = 0;
           wake();
         }
       }
       for (int i = 0; i < count; ++i) {
-        const MenuItem &item = items[static_cast<size_t>(i)];
+        const MenuItem &item = shown[static_cast<size_t>(i)];
         const int position = i + 1;
-        const Response r = row({.w = fill(), .h = px(row_height), .pad = {0, as_sheet ? 12.0F : 8.0F}, .align = Center, .bg = position == m.active ? Hover : Color{0}, .radius = as_sheet ? 10.0F : 6.0F, .hit = true, .role = RoleMenuItem}, [&] {
-          if (position == m.active) u8_op(wire::OpFocus, 2);
-          text(position == m.confirm ? item.confirm : item.label, {.size = as_sheet ? 16.0F : 0.0F, .ellipsis = true, .color = item.danger ? Danger : Ink, .w = fill()});
-        });
+        const bool opens = !drilled && !item.items.empty();
+        const bool open_here = opens && beside && m.open_sub == position;
+        const Response r = draw_item(item, position == m.active || open_here, position == m.active && !in_sub, position == m.confirm, opens);
+        if (open_here) sub_y = r.y;
         if (r.hovered) hovered = position;
-        if (r.clicked) {
-          if (!item.confirm.empty() && m.confirm != position) {
-            m.confirm = position;
-            wake();
-          } else {
-            chosen = i;
-          }
+        if (!r.clicked) continue;
+        if (opens) {
+          m.open_sub = position;
+          m.sub_active = beside && r.hovered ? 0 : 1;
+          if (!beside) m.active = 0;
+          m.confirm = 0;
+          wake();
+        } else if (!item.confirm.empty() && m.confirm != position) {
+          m.confirm = position;
+          wake();
+        } else if (drilled) {
+          chosen = m.open_sub - 1;
+          chosen_sub = i;
+        } else {
+          chosen = i;
         }
       }
     };
-    const bool dismissed = as_sheet ? sheet("qui/menu", s, rows) : popup("qui/menu", m.x, std::max(margin, std::min(m.y, height() - panel_h - margin)), s, rows);
+    const auto flyout = [&] {
+      const float h = list_h(sub_items) + s.pad.top + s.pad.bottom, room = height() - 2 * margin;
+      Style f = s;
+      f.w = px(panel_w);
+      f.absolute = true;
+      f.x = flip ? -(panel_w + beside_gap) : panel_w + beside_gap;
+      f.y = std::clamp(sub_y - s.pad.top, margin, std::max(margin, height() - margin - std::min(h, room))) - panel_y;
+      f.max_h = room;
+      f.scroll = h > room;
+      f.scroll_to = std::nullopt;
+      f.key = "qui/menu/sub";
+      column(f, [&] {
+        for (size_t j = 0; j < sub_items.size(); ++j) {
+          const int position = static_cast<int>(j) + 1;
+          const Response r = draw_item(sub_items[j], position == m.sub_active, in_sub && position == m.sub_active, false, false);
+          if (r.hovered) sub_hovered = position;
+          if (r.clicked) {
+            chosen = m.open_sub - 1;
+            chosen_sub = static_cast<int>(j);
+          }
+        }
+      });
+    };
+    const bool dismissed = as_sheet ? sheet("qui/menu", s, rows) : popup("qui/menu", m.x, panel_y, {.w = px(panel_w)}, [&] {
+      column(s, rows);
+      if (!sub_items.empty()) flyout();
+    });
     if (hovered != m.hovered) {
-      if (hovered) m.active = hovered;
-      else if (m.active == m.hovered) m.active = 0;
+      if (hovered) {
+        m.active = hovered;
+        if (beside && !drilled) {
+          if (!shown[static_cast<size_t>(hovered - 1)].items.empty()) {
+            if (m.open_sub != hovered) m.open_sub = hovered, m.sub_active = 0;
+          } else {
+            m.open_sub = m.sub_active = 0;
+          }
+        }
+      } else if (m.active == m.hovered) {
+        m.active = 0;
+      }
       m.hovered = hovered;
       wake();
     }
+    if (sub_hovered != m.sub_hovered) {
+      if (sub_hovered) m.sub_active = sub_hovered;
+      else if (m.sub_active == m.sub_hovered) m.sub_active = 0;
+      m.sub_hovered = sub_hovered;
+      wake();
+    }
+    if (chosen >= 0) m.sub = chosen_sub;
     if (chosen >= 0 || dismissed) {
       m.open = false;
       wake();
