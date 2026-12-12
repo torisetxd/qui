@@ -187,7 +187,7 @@ func (u *Ui) flushImages() {
 }
 
 // SpanFlags style a Span. Combine SpanBold, SpanMono, SpanItalic, SpanUnderline
-// and SpanStrike.
+// and SpanStrike. SpanCode uses compact monospace with inline padding.
 type SpanFlags uint8
 
 // Span styles the bytes Start to End of a Rich text. Fg and Bg of zero keep the

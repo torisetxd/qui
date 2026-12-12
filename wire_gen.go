@@ -2,7 +2,7 @@
 
 package qui
 
-const wireVersion = 32
+const wireVersion = 33
 
 const (
 	opEnd            = 0
@@ -76,6 +76,7 @@ const (
 	opCursor         = 68
 	opCrop           = 69
 	opFont           = 70
+	opLineHeight     = 71
 )
 
 const (
@@ -139,6 +140,7 @@ const (
 	SpanStrike         SpanFlags = 16
 	SpanImage          SpanFlags = 32
 	SpanHoverUnderline SpanFlags = 64
+	SpanCode           SpanFlags = 128
 )
 
 const (

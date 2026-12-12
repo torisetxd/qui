@@ -64,17 +64,18 @@ type Style struct {
 type TextStyle struct {
 	// Class names registered with define_text_class (Go Ui.TextClass), separated
 	// by spaces.
-	Class    string
-	Size     float32
-	Bold     bool
-	Mono     bool
-	Ellipsis bool
-	Color    Color
-	W        Size
-	Align    Align
-	Role     Role
-	Gradient Gradient
-	Tracking float32
+	Class      string
+	Size       float32
+	Bold       bool
+	Mono       bool
+	Ellipsis   bool
+	Color      Color
+	W          Size
+	Align      Align
+	Role       Role
+	Gradient   Gradient
+	Tracking   float32
+	LineHeight float32
 	// A CSS weight in hundreds, such as 5 for medium; bold is 6. Natively the
 	// regular, medium and bold faces are used.
 	Weight uint8
@@ -326,6 +327,9 @@ func (u *Ui) encodeTextStyle(s *TextStyle) {
 	if s.Tracking != 0 {
 		u.f32Op(opTracking, s.Tracking)
 	}
+	if s.LineHeight != 0 {
+		u.f32Op(opLineHeight, s.LineHeight)
+	}
 	if s.Weight != 0 {
 		u.u8Op(opWeight, uint8(s.Weight))
 	}
@@ -359,6 +363,9 @@ func (s TextStyle) fill(b TextStyle) TextStyle {
 	}
 	if s.Tracking == 0 {
 		s.Tracking = b.Tracking
+	}
+	if s.LineHeight == 0 {
+		s.LineHeight = b.LineHeight
 	}
 	if s.Weight == 0 {
 		s.Weight = b.Weight

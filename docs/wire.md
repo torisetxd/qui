@@ -62,12 +62,13 @@ The stream starts with `Frame` and then holds nodes in pre-order. A node is
 | `Key` 67 | `key_name:str` | The key the node was opened with. Sent only when bit 0 of the results header's `debug` field is set, as offscreen runs do, so `QUI_TREE` and `QUI_DRIVE` selectors can name nodes. Native only; the browser ignores it. |
 | `Value` 56 | `value:f32` | The state of a `Switch` (0 or 1) or `Slider` (0 to 1) box, for assistive tech. The engine ignores it. |
 | `Text` 25 | `text:str` |  |
-| `Span` 49 | `start:u32` `end:u32` `flags:u8` `fg:u32` `bg:u32` `id:u64` `image:u64` | After `Text`. Styles a byte range; `id` non-zero makes it a hit target reported under that id. `flags`: `Bold` 1, `Mono` 2, `Italic` 4, `Underline` 8, `Strike` 16, `HoverUnderline` 64 (underlines only while the span is hovered or pressed), `Image` 32 (draws the loaded image `image` over the span's placeholder text). |
+| `Span` 49 | `start:u32` `end:u32` `flags:u8` `fg:u32` `bg:u32` `id:u64` `image:u64` | After `Text`. Styles a byte range; `id` non-zero makes it a hit target reported under that id. `flags`: `Bold` 1, `Mono` 2, `Italic` 4, `Underline` 8, `Strike` 16, `HoverUnderline` 64 (underlines only while the span is hovered or pressed), `Image` 32 (draws the loaded image `image` over the span's placeholder text), `Code` 128 (compact monospace with inline padding). |
 | `FontSize` 26 | `font_size:f32` |  |
 | `Weight` 27 | `weight:u8` | 1 for bold, which is semibold on the web. 4 to 9 is a CSS weight in hundreds: natively 5 picks the medium face and 6 or more the bold one, each falling back to the nearest face present. |
 | `Mono` 28 | none |  |
 | `Ellipsis` 29 | none |  |
 | `Tracking` 42 | `tracking:f32` | Extra advance per letter in logical px; turns ligatures off when nonzero. |
+| `LineHeight` 71 | `line_height:f32` | Line box height in logical px. Zero uses the default font leading. |
 | `Font` 70 | `font_file:str` | A font file to draw the text with, at its `FontSize` and `Weight` (the wght axis of a variable font). Characters it lacks, and a file that fails to load, fall back to the regular faces. `Mono` text and spans ignore it. Native only; the browser ignores it. |
 | `Virtual` 30 | `count:u32` `est:f32` `bottom:bool` | Makes a `List` virtual: item count, estimated row height, and whether it starts at the bottom. |
 | `Item` 31 | `item:u32` | The index of a list row. |

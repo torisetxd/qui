@@ -45,6 +45,7 @@ struct NodeProps {
   uint32_t hover_bg = 0;
   float font_size = 0;
   float tracking = 0;
+  float line_height = 0;
   uint32_t count = 0;
   float est = 0;
   uint32_t prepend = 0;
@@ -130,6 +131,7 @@ bool decode_props(uint8_t op, NodeProps &n, Reader &in) {
     case wire::OpMono: n.mono = true; return true;
     case wire::OpEllipsis: n.ellipsis = true; return true;
     case wire::OpTracking: n.tracking = in.template read<float>(); return true;
+    case wire::OpLineHeight: n.line_height = in.template read<float>(); return true;
     case wire::OpFont: n.font_file = in.str(); return true;
     case wire::OpVirtual: n.count = in.template read<uint32_t>(); n.est = in.template read<float>(); n.bottom = in.template read<uint8_t>() != 0; return true;
     case wire::OpPrepend: n.prepend = in.template read<uint32_t>(); return true;

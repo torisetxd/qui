@@ -112,6 +112,7 @@ struct TextStyle {
   uint8_t role = 0;
   Gradient gradient{};
   float tracking = 0;
+  float line_height = 0;
   // A CSS weight in hundreds, such as 5 for medium; bold is 6. Natively the
   // regular, medium and bold faces are used.
   uint8_t weight = 0;
@@ -153,6 +154,7 @@ struct Response {
 
 inline constexpr uint8_t FitCover = wire::FitCover, FitContain = wire::FitContain, FitStretch = wire::FitStretch;
 inline constexpr uint8_t SpanImage = wire::SpanImage;
+inline constexpr uint8_t SpanCode = wire::SpanCode;
 inline constexpr uint8_t SpanBold = wire::SpanBold, SpanMono = wire::SpanMono, SpanItalic = wire::SpanItalic, SpanUnderline = wire::SpanUnderline, SpanStrike = wire::SpanStrike, SpanHoverUnderline = wire::SpanHoverUnderline;
 
 struct Span {

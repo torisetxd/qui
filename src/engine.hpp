@@ -22,7 +22,7 @@
 namespace qui {
 
 inline constexpr float kDefaultFontSize = 14;
-inline float line_height_for(float size) { return std::ceil(size * 1.4f); }
+inline float line_height_for(float size, float height = 0) { return height > 0 ? height : std::ceil(size * 1.4f); }
 
 struct IRect {
   int x = 0, y = 0, w = 0, h = 0;
@@ -447,7 +447,7 @@ class Engine {
 
   FontInstanceId font_for(const Node &node);
   // `face` is 0 regular, 1 medium or 2 bold.
-  FontInstanceId font_for(const Node &node, int face, bool mono, bool italic = false);
+  FontInstanceId font_for(const Node &node, int face, bool mono, bool italic = false, float scale = 1);
   const ShapedLine &shape_paragraph(const Node &node, std::string_view para, uint32_t para_byte);
   uint32_t resolve(uint32_t color) const;
   void intrinsic_width(Node &node);

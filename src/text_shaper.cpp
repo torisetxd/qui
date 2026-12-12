@@ -267,8 +267,8 @@ void TextShaper::make_runs(std::vector<Run> &runs, uint32_t text_size,
       if (finish > start) {
         Run run{start, finish, span->packed_rgba,
                 span->font ? span->font : options.default_font,
-                span->ligatures_enabled && options.ligatures_enabled};
-        if (!runs.empty() && runs.back().end == run.start &&
+                span->ligatures_enabled && options.ligatures_enabled, span->padding};
+        if (!runs.empty() && !run.padding && !runs.back().padding && runs.back().end == run.start &&
             runs.back().packed_rgba == run.packed_rgba &&
             runs.back().font == run.font &&
             runs.back().ligatures_enabled == run.ligatures_enabled) {
@@ -318,6 +318,7 @@ void TextShaper::make_cache_key(std::string &key, std::string_view text,
     append_number(key, run.packed_rgba);
     append_number(key, run.font);
     append_number(key, run.ligatures_enabled ? 1u : 0u);
+    append_number(key, std::bit_cast<uint32_t>(run.padding));
   }
   append_number(key, std::bit_cast<uint32_t>(tracking));
 }
@@ -345,7 +346,7 @@ const ShapedLine &TextShaper::shape_line_single(std::string_view utf8,
     scratch_runs_.push_back(
         {start, end, style.packed_rgba,
          style.font ? style.font : options.default_font,
-         style.ligatures_enabled && options.ligatures_enabled});
+         style.ligatures_enabled && options.ligatures_enabled, style.padding});
   if (end < size)
     scratch_runs_.push_back({end, size, options.default_color,
                              options.default_font, options.ligatures_enabled});
@@ -455,6 +456,13 @@ const ShapedLine &TextShaper::shape_from_runs(std::string_view utf8) {
             glyph.x_advance += scratch_tracking_;
           glyph.y_advance = positions[i].y_advance * scale;
           glyph.x_offset = positions[i].x_offset * scale;
+          if (run.padding) {
+            const bool first = n == 0 && segment_start == run.start;
+            const bool last = n + 1 == glyph_count && segment_end == run.end;
+            if (right_to_left ? last : first) glyph.x_offset += run.padding;
+            if (first) glyph.x_advance += run.padding;
+            if (last) glyph.x_advance += run.padding;
+          }
           glyph.y_offset = positions[i].y_offset * scale;
           glyph.packed_rgba = run.packed_rgba;
           glyph.level = level;

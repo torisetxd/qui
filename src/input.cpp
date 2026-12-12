@@ -485,7 +485,7 @@ namespace qui {
 
 float Engine::text_top(const Node &node) const {
   const float size = node.font_size > 0 ? node.font_size : kDefaultFontSize;
-  const float line_height = line_height_for(size) * dpr;
+  const float line_height = line_height_for(size, node.line_height) * dpr;
   const float free_h = (node.h - node.pad[0] - node.pad[2]) * dpr - line_height * static_cast<float>(node.line_count);
   return (node.y + node.pad[0]) * dpr + (node.align == Center ? free_h / 2 : node.align == End ? free_h : 0);
 }
@@ -498,7 +498,7 @@ float Engine::line_left(const Node &node, const TextLine &line) const {
 uint32_t Engine::text_byte_at(const Node &node, float x, float y) const {
   if (!node.line_count) return 0;
   const float size = node.font_size > 0 ? node.font_size : kDefaultFontSize;
-  const float line_height = line_height_for(size) * dpr;
+  const float line_height = line_height_for(size, node.line_height) * dpr;
   const float down = y * dpr - text_top(node);
   if (down < 0) return 0;
   if (down >= line_height * static_cast<float>(node.line_count)) return static_cast<uint32_t>(node.text.size());
@@ -550,7 +550,7 @@ bool Engine::text_under(float x, float y) const {
         py < static_cast<float>(text.clip.y) || py >= static_cast<float>(text.clip.y + text.clip.h))
       continue;
     const float size = node.font_size > 0 ? node.font_size : kDefaultFontSize;
-    const float line_height = line_height_for(size) * dpr;
+    const float line_height = line_height_for(size, node.line_height) * dpr;
     const float down = py - text_top(node);
     if (down < 0 || down >= line_height * static_cast<float>(node.line_count)) continue;
     const TextLine &line = lines[node.line_first + static_cast<uint32_t>(down / line_height)];

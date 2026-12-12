@@ -514,7 +514,9 @@ const ShapedLine &Engine::shape_paragraph(const Node &node, std::string_view par
     TextStyleSpan t;
     t.start_byte = std::max(s.start, para_byte) - para_byte;
     t.end_byte = std::min(s.end, para_end) - para_byte;
-    t.font = font_for(node, (s.flags & SpanBold) ? 2 : face_of(node.weight), node.mono || (s.flags & SpanMono), (s.flags & SpanItalic) != 0);
+    const bool code = s.flags & SpanCode;
+    t.font = font_for(node, (s.flags & SpanBold) ? 2 : face_of(node.weight), code || node.mono || (s.flags & SpanMono), (s.flags & SpanItalic) != 0, code ? 0.875f : 1.f);
+    if (code) t.padding = 6 * dpr;
     t.packed_rgba = s.fg;
     t.ligatures_enabled = node.tracking == 0;
     span_scratch.push_back(t);
@@ -522,8 +524,8 @@ const ShapedLine &Engine::shape_paragraph(const Node &node, std::string_view par
   return shaper.shape_line(para, span_scratch, {node.font, 0, node.tracking == 0, tracking});
 }
 
-FontInstanceId Engine::font_for(const Node &node, int face_weight, bool mono, bool italic) {
-  const float size = (node.font_size > 0 ? node.font_size : kDefaultFontSize) * dpr;
+FontInstanceId Engine::font_for(const Node &node, int face_weight, bool mono, bool italic, float scale) {
+  const float size = (node.font_size > 0 ? node.font_size : kDefaultFontSize) * dpr * scale;
   const int rounded = static_cast<int>(size + 0.5f);
   const uint64_t key = (static_cast<uint64_t>(rounded) << 5) | (static_cast<uint64_t>(face_weight) << 3) | (mono ? 2u : 0u) | (italic ? 4u : 0u);
   if (!mono && !node.font_file.empty()) {
@@ -727,7 +729,7 @@ void Engine::intrinsic_height(Node &node) {
   } else if (is_text_leaf(node) || node.kind == KindInput) {
     wrap(node, std::max(0.f, node.w - node.pad[1] - node.pad[3]));
     const float size = node.font_size > 0 ? node.font_size : kDefaultFontSize;
-    content = line_height_for(size) * static_cast<float>(node.line_count);
+    content = line_height_for(size, node.line_height) * static_cast<float>(node.line_count);
   } else if (node.wrap && node.dir == DirRow) {
     content = flow_lines(node, false);
   } else {
@@ -1136,7 +1138,7 @@ void Engine::add_gradient(float x, float y, float w, float h, uint32_t from, uin
 
 void Engine::paint_text(const Node &node, float opacity, IRect clip, float dx, float dy, uint32_t color_override) {
   const float size = node.font_size > 0 ? node.font_size : kDefaultFontSize;
-  const float line_height = line_height_for(size) * dpr;
+  const float line_height = line_height_for(size, node.line_height) * dpr;
   const FontMetrics *metrics = fonts.metrics(node.font);
   if (!metrics) return;
 
@@ -1236,7 +1238,15 @@ void Engine::paint_text(const Node &node, float opacity, IRect clip, float dx, f
       for (uint32_t k = 0; k < node.span_count; ++k) {
         const SpanRef &span = spans[node.span_first + k];
         float lo, hi;
-        if (span.bg && extent(span, lo, hi)) add_rect(lo - 2 * dpr, y, hi - lo + 4 * dpr, line_height, faded(span.bg), 4 * dpr, 0, clip);
+        if (!span.bg || !extent(span, lo, hi)) continue;
+        if (span.flags & SpanCode) {
+          const float h = std::min(line_height, (size + 6) * dpr);
+          const float top = y + (line_height - h) / 2;
+          add_rect(lo, top, hi - lo, h, faded(span.bg), 5 * dpr, 0, clip);
+          add_rect(lo, top, hi - lo, h, faded(static_cast<uint32_t>(Line)), 5 * dpr, dpr, clip);
+        } else {
+          add_rect(lo - 2 * dpr, y, hi - lo + 4 * dpr, line_height, faded(span.bg), 4 * dpr, 0, clip);
+        }
       }
     }
     if (selection_color && selected_from <= line.end_byte && selected_to > line.start_byte) {

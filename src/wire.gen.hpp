@@ -7,7 +7,7 @@ namespace qui {
 
 namespace wire {
 
-inline constexpr uint8_t kVersion = 32;
+inline constexpr uint8_t kVersion = 33;
 inline constexpr int kThemeCount = 4;
 inline constexpr int kTokenCount = 19;
 
@@ -83,6 +83,7 @@ enum Op : uint8_t {
   OpCursor = 68,
   OpCrop = 69,
   OpFont = 70,
+  OpLineHeight = 71,
 };
 
 enum Kind : uint8_t {
@@ -125,6 +126,7 @@ enum SpanFlag : uint8_t {
   SpanStrike = 16,
   SpanImage = 32,
   SpanHoverUnderline = 64,
+  SpanCode = 128,
 };
 
 enum Flag : uint32_t {

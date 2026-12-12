@@ -312,7 +312,7 @@ function css(node, parent) {
   }
   if (node.kind === Kind.Text || node.kind === Kind.Button || node.kind === Kind.Input) {
     const size = node.fontSize || 14;
-    s += `font-size:${size}px;line-height:${Math.ceil(size * 1.4)}px;`;
+    s += `font-size:${size}px;line-height:${node.lineHeight > 0 ? node.lineHeight : Math.ceil(size * 1.4)}px;`;
     s += `font-weight:${node.weight === 1 ? 600 : node.weight ? node.weight * 100 : 400};`;
     if (node.mono) s += "font-family:var(--qui-mono);";
     if (node.tracking) s += `letter-spacing:${node.tracking}px;`;
@@ -959,13 +959,16 @@ class Patcher {
       child.textContent = text;
       let style = "";
       if (span.flags & 1) style += "font-weight:700;";
-      if (span.flags & 2) style += "font-family:var(--qui-mono);";
+      if (span.flags & (2 | 128)) style += "font-family:var(--qui-mono);";
       if (span.flags & 4) style += "font-style:italic;";
       const lines = [(span.flags & 8) && "underline", (span.flags & 16) && "line-through"].filter(Boolean);
       if (lines.length) style += `text-decoration:${lines.join(" ")};`;
       if (span.flags & 64) child.classList.add("qui-hu");
       if (span.fg) style += `color:${color(span.fg)};`;
-      if (span.bg) style += `background:${color(span.bg)};border-radius:4px;padding:0 2px;`;
+      if (span.flags & 128) {
+        style += "font-size:.875em;padding:2px 6px;border-radius:5px;";
+        if (span.bg) style += `background:${color(span.bg)};box-shadow:inset 0 0 0 1px var(--qui-Line);`;
+      } else if (span.bg) style += `background:${color(span.bg)};border-radius:4px;padding:0 2px;`;
       child.style.cssText = style;
       if (span.key) {
         child.__key = span.key;

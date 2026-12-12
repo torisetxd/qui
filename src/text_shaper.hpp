@@ -17,6 +17,7 @@ struct TextStyleSpan {
   uint32_t packed_rgba = 0xffffffffu;
   FontInstanceId font = 0;
   bool ligatures_enabled = true;
+  float padding = 0;
 };
 
 struct ShapedGlyph {
@@ -84,6 +85,7 @@ class TextShaper {
     uint32_t packed_rgba = 0xffffffffu;
     FontInstanceId font = 0;
     bool ligatures_enabled = true;
+    float padding = 0;
   };
 
   FontManager &fonts_;
