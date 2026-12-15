@@ -4,6 +4,8 @@
 
 Use `fonts().load_font` and `shaper().shape_line` or `shape_line_single`. Style spans use UTF-8 bytes and `canvas::pack_color`. `ShapedLine::total_advance`, `nearest_byte(x, byte_count)` and `byte_at_or_after(x, byte_count)` measure and pick clusters. Treat returned lines as borrowed; consume with `text(line, x, baseline)` before the next shape or frame. `glyph` also draws uploaded RGBA atlas regions with `color_bitmap=true`.
 
+For fixed logical-order text with left-to-right caret movement, `canvas.shaper().set_force_ltr(true)` disables bidi resolution and shapes every run left to right. Call it before shaping; changing the policy invalidates cached lines. The default retains automatic bidi resolution.
+
 Color fallback fonts default to `qui::ColorFallbackPolicy::Enlarged` (1.3×). For grid-aligned text, pass `qui::ColorFallbackPolicy::MatchText` when constructing `qui::desktop::Window` or a standalone `qui::Canvas` to keep the requested pixel size. `PreferPrimary` also keeps the primary face when it supports a symbol, even with an emoji selector. This policy is fixed for the lifetime of the font and shaping caches.
 
 Give every `target(id, bounds)` or `widget(id, bounds, paint)` a unique positive ID below 2^63. The latter clips its callback `(Canvas &, canvas::Response)` to bounds. Hover comes from the previous frame. Call `pointer(x,y)` on motion and `press()`/`release()` for buttons. `hit(x,y)` picks the last painted visible target. For editable fields, retain a `canvas::TextInput` and bind it with `text_input` every frame. Dispatch `pointer_pressed()` for focus, `handle_key` for editing, and `insert_text` for paste. Keep bound states alive through event dispatch.

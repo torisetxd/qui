@@ -66,6 +66,12 @@ class TextShaper {
                                       ShapingOptions options);
 
 
+  void set_force_ltr(bool enabled) {
+    if (force_ltr_ == enabled) return;
+    force_ltr_ = enabled;
+    clear_cache();
+  }
+
   void trim() {
     if (cache_.size() >= kMaximumCacheEntries || cache_bytes_ > kMaximumCacheBytes)
       clear_cache();
@@ -92,6 +98,7 @@ class TextShaper {
   };
 
   FontManager &fonts_;
+  bool force_ltr_ = false;
   std::unordered_map<std::string, ShapedLine> cache_;
   ShapedLine uncached_line_;
   // Scratch storage reused across calls so a cache hit (the common case for

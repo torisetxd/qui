@@ -388,7 +388,7 @@ const ShapedLine &TextShaper::shape_from_runs(std::string_view utf8) {
   ++shape_calls_;
 
   ShapedLine line;
-  const bool bidi = resolve_levels(utf8, scratch_levels_);
+  const bool bidi = !force_ltr_ && resolve_levels(utf8, scratch_levels_);
   const auto level_at = [&](uint32_t byte) -> uint8_t {
     return bidi && byte < scratch_levels_.size() ? scratch_levels_[byte] : 0;
   };
