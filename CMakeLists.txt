@@ -49,3 +49,8 @@ endif()
 if(PROJECT_IS_TOP_LEVEL AND NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build type" FORCE)
 endif()
+
+option(QUI_BUILD_DESKTOP "Build the native Wayland/Vulkan canvas host" OFF)
+if(QUI_BUILD_DESKTOP)
+  add_subdirectory(src/desktop)
+endif()
