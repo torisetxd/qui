@@ -13,6 +13,7 @@
 #include <poll.h>
 #include <sys/mman.h>
 #include <unistd.h>
+#include <utility>
 #include <wayland-client.h>
 #include <wayland-cursor.h>
 #include <xkbcommon/xkbcommon-compose.h>
@@ -70,12 +71,15 @@ struct Window::Impl {
   int paste_fd = -1;
   std::string paste_text;
   bool paste_too_large = false;
-  std::vector<std::string> offered_mimes;
+  struct Offer {
+    std::vector<std::string> mimes;
+    uint32_t action = WL_DATA_DEVICE_MANAGER_DND_ACTION_NONE;
+  };
+  std::unordered_map<wl_data_offer *, Offer> offers;
   wl_data_source *dnd_source = nullptr;
   bool is_dragging_file = false;
   std::filesystem::path dnd_file_path;
-  bool dnd_offer_has_uris = false;
-  bool offered_uris = false;
+  wl_data_offer *receiving_drop = nullptr;
   wl_data_offer *dnd_offer = nullptr;
   int drop_fd = -1;
   std::string drop_uri_list;
@@ -145,16 +149,25 @@ struct Window::Impl {
       .target = data_source_target,
       .send = data_source_send,
       .cancelled = data_source_cancelled};
-  static void data_offer_mime(void *ctx, wl_data_offer *, const char *mime) {
-    auto &self = *static_cast<Impl *>(ctx);
-    if (!mime)
+  void discard_offer(wl_data_offer *&offer) {
+    if (!offer)
       return;
-    self.offered_mimes.emplace_back(mime);
-    if (std::string_view(mime) == "text/uri-list")
-      self.offered_uris = true;
+    offers.erase(offer);
+    wl_data_offer_destroy(std::exchange(offer, nullptr));
+  }
+
+  static void data_offer_mime(void *ctx, wl_data_offer *offer,
+                              const char *mime) {
+    auto &self = *static_cast<Impl *>(ctx);
+    if (mime)
+      self.offers.at(offer).mimes.emplace_back(mime);
   }
   static void data_offer_source_actions(void *, wl_data_offer *, uint32_t) {}
-  static void data_offer_action(void *, wl_data_offer *, uint32_t) {}
+  static void data_offer_action(void *ctx, wl_data_offer *offer,
+                                uint32_t action) {
+    auto &self = *static_cast<Impl *>(ctx);
+    self.offers.at(offer).action = action;
+  }
   inline static const wl_data_offer_listener g_data_offer_listener = {
       .offer = data_offer_mime,
       .source_actions = data_offer_source_actions,
@@ -163,56 +176,44 @@ struct Window::Impl {
   static void data_device_offer(void *ctx, wl_data_device *,
                                 wl_data_offer *offer) {
     auto &self = *static_cast<Impl *>(ctx);
-    self.offered_mimes.clear();
-    self.offered_uris = false;
-    self.data_offer = offer;
+    self.offers.try_emplace(offer);
     wl_data_offer_add_listener(offer, &g_data_offer_listener, ctx);
   }
   static void data_device_enter(void *ctx, wl_data_device *, uint32_t serial,
                                 wl_surface *, wl_fixed_t, wl_fixed_t,
                                 wl_data_offer *offer) {
     auto &self = *static_cast<Impl *>(ctx);
-    self.dnd_offer = offer;
-    self.data_offer = offer;
-    self.dnd_offer_has_uris = self.offered_uris;
-    if (self.dnd_offer_has_uris && offer) {
-      wl_data_offer_accept(offer, serial, "text/uri-list");
-      if (self.data_manager_version >= 3)
-        wl_data_offer_set_actions(offer, WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY,
-                                  WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY);
+    if (!offer)
+      return;
+    const auto &mimes = self.offers.at(offer).mimes;
+    if (self.drop_fd != -1 || !self.owner.events.drop ||
+        std::find(mimes.begin(), mimes.end(), "text/uri-list") == mimes.end()) {
+      wl_data_offer_accept(offer, serial, nullptr);
+      self.discard_offer(offer);
+      return;
     }
+    self.dnd_offer = offer;
+    wl_data_offer_accept(offer, serial, "text/uri-list");
+    if (self.data_manager_version >= 3)
+      wl_data_offer_set_actions(offer, WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY,
+                                WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY);
   }
   static void data_device_leave(void *ctx, wl_data_device *) {
     auto &self = *static_cast<Impl *>(ctx);
-    self.dnd_offer_has_uris = false;
-    self.dnd_offer = nullptr;
-    self.offered_uris = false;
+    self.discard_offer(self.dnd_offer);
   }
-  static void data_device_motion(void *ctx, wl_data_device *, uint32_t serial,
-                                 wl_fixed_t, wl_fixed_t) {
-    auto &self = *static_cast<Impl *>(ctx);
-    // Mime types are delivered as offer events; re-evaluate on every motion so
-    // late-arriving offers still mark the drag as a file drag before a drop.
-    if (self.offered_uris)
-      self.dnd_offer_has_uris = true;
-    if (self.dnd_offer_has_uris && self.dnd_offer) {
-      wl_data_offer_accept(self.dnd_offer, serial, "text/uri-list");
-      if (self.data_manager_version >= 3)
-        wl_data_offer_set_actions(self.dnd_offer,
-                                  WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY,
-                                  WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY);
-    }
-  }
+  static void data_device_motion(void *, wl_data_device *, uint32_t, wl_fixed_t,
+                                 wl_fixed_t) {}
   static void data_device_drop(void *ctx, wl_data_device *) {
     auto &self = *static_cast<Impl *>(ctx);
-    if ((self.dnd_offer_has_uris || self.offered_uris) && self.dnd_offer)
+    if (self.dnd_offer)
       self.begin_file_drop_receive();
-    self.dnd_offer_has_uris = false;
-    self.offered_uris = false;
   }
   static void data_device_selection(void *ctx, wl_data_device *,
                                     wl_data_offer *offer) {
     auto &self = *static_cast<Impl *>(ctx);
+    if (self.data_offer != offer)
+      self.discard_offer(self.data_offer);
     self.data_offer = offer;
   }
   inline static const wl_data_device_listener g_data_device_listener = {
@@ -276,7 +277,8 @@ struct Window::Impl {
       ::close(pipe_fds[1]);
       return;
     }
-    wl_data_offer_receive(dnd_offer, "text/uri-list", pipe_fds[1]);
+    receiving_drop = std::exchange(dnd_offer, nullptr);
+    wl_data_offer_receive(receiving_drop, "text/uri-list", pipe_fds[1]);
     ::close(pipe_fds[1]);
     drop_fd = pipe_fds[0];
     drop_uri_list.clear();
@@ -314,8 +316,12 @@ struct Window::Impl {
       warn("No files found in the dropped content");
     drop_uri_list.clear();
     drop_too_large = false;
-    dnd_offer_has_uris = false;
-    offered_uris = false;
+    if (data_manager_version >= 3 && opened &&
+        offers.at(receiving_drop).action ==
+            WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY)
+      wl_data_offer_finish(receiving_drop);
+    discard_offer(receiving_drop);
+    redraw_requested = true;
   }
 
   void process_drop_read() {
@@ -474,6 +480,7 @@ struct Window::Impl {
   bool request_paste() {
     if (!data_offer || paste_fd != -1)
       return false;
+    const auto &offered_mimes = offers.at(data_offer).mimes;
     auto mime = std::find(offered_mimes.begin(), offered_mimes.end(),
                           "text/plain;charset=utf-8");
     if (mime == offered_mimes.end())
@@ -701,7 +708,8 @@ struct Window::Impl {
     xdg_wm_base_pong(wm_base, serial);
   }
 
-  inline static const xdg_wm_base_listener g_wm_base_listener = {.ping = xdg_wm_base_ping};
+  inline static const xdg_wm_base_listener g_wm_base_listener = {
+      .ping = xdg_wm_base_ping};
 
   static void pointer_enter(void *ctx, wl_pointer *, uint32_t serial,
                             wl_surface *, wl_fixed_t sx, wl_fixed_t sy) {
@@ -818,7 +826,10 @@ struct Window::Impl {
       self.pointer = wl_seat_get_pointer(seat);
       wl_pointer_add_listener(self.pointer, &g_pointer_listener, ctx);
     } else if (!has_pointer && self.pointer) {
-      wl_pointer_release(self.pointer);
+      if (self.seat_version >= WL_POINTER_RELEASE_SINCE_VERSION)
+        wl_pointer_release(self.pointer);
+      else
+        wl_pointer_destroy(self.pointer);
       self.pointer = nullptr;
     }
     const bool has_keyboard = capabilities & WL_SEAT_CAPABILITY_KEYBOARD;
@@ -826,17 +837,18 @@ struct Window::Impl {
       self.keyboard = wl_seat_get_keyboard(seat);
       wl_keyboard_add_listener(self.keyboard, &g_keyboard_listener, ctx);
     } else if (!has_keyboard && self.keyboard) {
-      wl_keyboard_release(self.keyboard);
+      self.repeat_key = 0;
+      if (self.seat_version >= WL_KEYBOARD_RELEASE_SINCE_VERSION)
+        wl_keyboard_release(self.keyboard);
+      else
+        wl_keyboard_destroy(self.keyboard);
       self.keyboard = nullptr;
     }
-    if (has_keyboard && self.data_manager && !self.data_device) {
+    if (self.data_manager && !self.data_device) {
       self.data_device =
           wl_data_device_manager_get_data_device(self.data_manager, seat);
       wl_data_device_add_listener(self.data_device, &g_data_device_listener,
                                   ctx);
-    } else if (!has_keyboard && self.data_device) {
-      wl_data_device_release(self.data_device);
-      self.data_device = nullptr;
     }
   }
 
@@ -1191,18 +1203,30 @@ struct Window::Impl {
       org_kde_kwin_blur_manager_destroy(kde_blur_manager);
     if (bg_effect_manager)
       ext_background_effect_manager_v1_destroy(bg_effect_manager);
-    if (pointer)
-      wl_pointer_release(pointer);
-    if (keyboard)
-      wl_keyboard_release(keyboard);
+    if (pointer) {
+      if (seat_version >= WL_POINTER_RELEASE_SINCE_VERSION)
+        wl_pointer_release(pointer);
+      else
+        wl_pointer_destroy(pointer);
+    }
+    if (keyboard) {
+      if (seat_version >= WL_KEYBOARD_RELEASE_SINCE_VERSION)
+        wl_keyboard_release(keyboard);
+      else
+        wl_keyboard_destroy(keyboard);
+    }
     if (data_source)
       wl_data_source_destroy(data_source);
     if (dnd_source)
       wl_data_source_destroy(dnd_source);
-    if (data_offer)
-      wl_data_offer_destroy(data_offer);
-    if (data_device)
-      wl_data_device_release(data_device);
+    for (const auto &[offer, info] : offers)
+      wl_data_offer_destroy(offer);
+    if (data_device) {
+      if (data_manager_version >= WL_DATA_DEVICE_RELEASE_SINCE_VERSION)
+        wl_data_device_release(data_device);
+      else
+        wl_data_device_destroy(data_device);
+    }
     if (data_manager)
       wl_data_device_manager_destroy(data_manager);
     if (compose_state)
@@ -1219,8 +1243,12 @@ struct Window::Impl {
       wl_surface_destroy(cursor_surface);
     if (cursor_theme)
       wl_cursor_theme_destroy(cursor_theme);
-    if (seat)
-      wl_seat_release(seat);
+    if (seat) {
+      if (seat_version >= WL_SEAT_RELEASE_SINCE_VERSION)
+        wl_seat_release(seat);
+      else
+        wl_seat_destroy(seat);
+    }
     if (wm_base)
       xdg_wm_base_destroy(wm_base);
     if (shm)

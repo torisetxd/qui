@@ -59,4 +59,3 @@ void main() {
   out_local_pos = local_pos;
   out_params = in_uv_min;
 }
-
