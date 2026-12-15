@@ -12,3 +12,15 @@ foreach(shader ui.vert ui.frag)
     DEPENDS ${shader} VERBATIM)
   target_sources(qui_desktop PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/${shader}.inc)
 endforeach()
+
+find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
+foreach(protocol xdg-shell blur ext-background-effect-v1)
+  set(xml ${CMAKE_CURRENT_SOURCE_DIR}/${protocol}.xml)
+  add_custom_command(OUTPUT ${protocol}-client-protocol.h ${protocol}-protocol.c
+    COMMAND ${WAYLAND_SCANNER} client-header ${xml} ${protocol}-client-protocol.h
+    COMMAND ${WAYLAND_SCANNER} private-code ${xml} ${protocol}-protocol.c
+    DEPENDS ${xml} VERBATIM)
+  target_sources(qui_desktop PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/${protocol}-protocol.c
+    ${CMAKE_CURRENT_BINARY_DIR}/${protocol}-client-protocol.h)
+endforeach()
+target_sources(qui_desktop PRIVATE window.cpp)
