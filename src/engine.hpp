@@ -285,7 +285,10 @@ struct ImageView {
   bool operator==(const ImageView &) const = default;
 };
 
+class Canvas;
+
 class Engine {
+  friend class Canvas;
  public:
   Engine();
   ~Engine();

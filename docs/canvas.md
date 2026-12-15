@@ -1,0 +1,7 @@
+# Native C++ canvas
+
+`canvas.hpp` provides `qui::Canvas` in `qui::qui`. For custom device-pixel interfaces, call `begin_frame(width, height, pointer_x, pointer_y)` each frame. It resets the Qui engine tree, clips and input bindings, retaining caches and focus. `frame()` exposes the same `FrameData` as the normal native renderer. Coordinates are absolute framebuffer pixels. `rect` takes float RGBA channels in [0,1], radius and optional inside stroke. Clip with `push_clip` and `pop_clip`.
+
+Use `fonts().load_font` and `shaper().shape_line` or `shape_line_single`. Style spans use UTF-8 bytes and `canvas::pack_color`. `ShapedLine::total_advance`, `nearest_byte(x, byte_count)` and `byte_at_or_after(x, byte_count)` measure and pick clusters. Treat returned lines as borrowed; consume with `text(line, x, baseline)` before the next shape or frame. `glyph` also draws uploaded RGBA atlas regions with `color_bitmap=true`.
+
+Give every `target(id, bounds)` or `widget(id, bounds, paint)` a unique nonzero ID. The latter clips its callback `(Canvas &, canvas::Response)` to bounds. Hover comes from the previous frame. Call `pointer(x,y)` on motion and `press()`/`release()` for buttons. `hit(x,y)` picks the last painted visible target. For editable fields, retain a `canvas::TextInput` and bind it with `text_input` every frame. Dispatch `pointer_pressed()` for focus, `handle_key` for editing, and `insert_text` for paste. Keep bound states alive through event dispatch.

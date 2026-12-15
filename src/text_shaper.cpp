@@ -1,6 +1,7 @@
 //go:build cgo
 
 #include "text_shaper.hpp"
+#include <limits>
 
 #include <hb.h>
 
@@ -11,6 +12,26 @@
 #include <cstring>
 
 namespace qui {
+
+size_t ShapedLine::nearest_byte(float x, size_t byte_count) const {
+  size_t best = 0;
+  float distance = std::numeric_limits<float>::max();
+  for (const auto &glyph : glyphs) {
+    const float d = std::fabs(glyph.x - x);
+    if (d < distance) {
+      distance = d;
+      best = std::min<size_t>(glyph.cluster_start_byte, byte_count);
+    }
+  }
+  return std::fabs(total_advance - x) < distance ? byte_count : best;
+}
+
+size_t ShapedLine::byte_at_or_after(float x, size_t byte_count) const {
+  for (const auto &glyph : glyphs)
+    if (glyph.x >= x) return std::min<size_t>(glyph.cluster_start_byte, byte_count);
+  return byte_count;
+}
+
 
 namespace {
 

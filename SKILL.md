@@ -367,3 +367,7 @@ for {
 Do not assume these exist: animated images, right-to-left paragraphs (mixed text orders correctly, but the base direction is always left-to-right). On the web, list spacers use the estimate, so the scrollbar can shift when real heights differ.
 
 To change qui itself (a node kind, op, style field or token), read its `AGENTS.md`: most of it is one line in `tools/gen/spec.txt` and `go run ./tools/gen`.
+
+## Native C++ canvas
+
+For exact device-pixel custom widgets use `qui::Canvas` (`canvas.hpp`), which paints through the native Engine. See `docs/canvas.md` for clipping, text, input and presentation. This is native-only, not a replacement for the web DOM.

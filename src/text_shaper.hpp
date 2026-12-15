@@ -42,6 +42,9 @@ struct ShapedLine {
   float descent = 0.0f;
   float line_height = 0.0f;
   bool has_rtl = false;
+
+  size_t nearest_byte(float x, size_t byte_count) const;
+  size_t byte_at_or_after(float x, size_t byte_count) const;
 };
 
 struct ShapingOptions {
