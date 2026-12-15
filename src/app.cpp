@@ -492,6 +492,7 @@ struct qui_app {
   const Selector *stuck = nullptr;
 
   float pointer_x = -1, pointer_y = -1;
+  bool mouse_outside = false;
   float press_x = 0, press_y = 0;
   float drag_dx = 0, drag_dy = 0;
   uint64_t hovered = 0, pressed = 0, focused = 0, clicked = 0, right_clicked = 0;
@@ -849,13 +850,13 @@ struct qui_app {
   }
 
   void update_hover() {
-    const HitEntry *bar = input_touch ? nullptr : scrollbar_at(pointer_x, pointer_y);
+    const HitEntry *bar = mouse_outside || input_touch ? nullptr : scrollbar_at(pointer_x, pointer_y);
     if (const uint64_t bar_id = bar ? bar->id : 0; bar_id != scrollbar_hovered) {
       scrollbar_hovered = bar_id;
       dirty = true;
     }
     const bool lifted = input_touch && track != Track::Pending && track != Track::Press;
-    const uint64_t id = bar || lifted ? 0 : hit_test(pointer_x, pointer_y, false);
+    const uint64_t id = mouse_outside || bar || lifted ? 0 : hit_test(pointer_x, pointer_y, false);
     if (id != hovered) {
       hovered = id;
       dirty = true;
@@ -886,7 +887,7 @@ struct qui_app {
       if (hit.input) return CursorText;
       if (hit.link || hit.button) return CursorPointer;
     }
-    return engine.text_under(pointer_x, pointer_y) ? CursorText : CursorArrow;
+    return !mouse_outside && engine.text_under(pointer_x, pointer_y) ? CursorText : CursorArrow;
   }
 
   void update_cursor() {
@@ -1275,6 +1276,7 @@ struct qui_app {
   }
 
   void wheel(float amount) {
+    if (mouse_outside) return;
     fling_id = 0;
     {
       const bool ctrl = SDL_GetModState() & SDL_KMOD_CTRL;
@@ -1511,6 +1513,7 @@ struct qui_app {
       return;
     }
     input_touch = true;
+    mouse_outside = false;
     pointer_x = x;
     pointer_y = y;
     pointer_down = pointer_tapped = true;
@@ -1571,10 +1574,12 @@ struct qui_app {
   }
 
   void handle(const SDL_Event &e) {
-    const auto to_logical = [&](float x, float y, float &out_x, float &out_y) {
+    const auto mouse_position = [&](float x, float y) {
       const float density = window ? SDL_GetWindowPixelDensity(window) : 1;
-      out_x = x * density / dpr;
-      out_y = y * density / dpr;
+      input_touch = false;
+      mouse_outside = false;
+      pointer_x = x * density / dpr;
+      pointer_y = y * density / dpr;
     };
     switch (e.type) {
       case SDL_EVENT_QUIT:
@@ -1614,12 +1619,9 @@ struct qui_app {
 #endif
         break;
       case SDL_EVENT_MOUSE_MOTION: {
-        float x, y;
-        to_logical(e.motion.x, e.motion.y, x, y);
-        const float dx = x - pointer_x, dy = y - pointer_y;
-        input_touch = false;
-        pointer_x = x;
-        pointer_y = y;
+        const float prev_x = pointer_x, prev_y = pointer_y;
+        mouse_position(e.motion.x, e.motion.y);
+        const float dx = pointer_x - prev_x, dy = pointer_y - prev_y;
         if (scrollbar_dragged) {
           drag_scrollbar();
           break;
@@ -1627,7 +1629,7 @@ struct qui_app {
         update_hover();
         if (selecting) {
           if (InputState *state = focused_input()) {
-            state->caret = engine.input_byte_at(*state, x, y);
+            state->caret = engine.input_byte_at(*state, pointer_x, pointer_y);
             input_touched(*state);
           }
         }
@@ -1643,12 +1645,13 @@ struct qui_app {
         break;
       }
       case SDL_EVENT_WINDOW_MOUSE_LEAVE:
-        pointer_x = pointer_y = -1;
+        // SDL can send leave just after button-up, before the app sees the release.
+        if (input_touch) break;
+        mouse_outside = true;
         update_hover();
         break;
       case SDL_EVENT_MOUSE_BUTTON_DOWN: {
-        input_touch = false;
-        to_logical(e.button.x, e.button.y, pointer_x, pointer_y);
+        mouse_position(e.button.x, e.button.y);
         update_hover();
         if (e.button.button == SDL_BUTTON_LEFT) {
           fling_id = smooth_id = 0;
@@ -1682,7 +1685,7 @@ struct qui_app {
         break;
       }
       case SDL_EVENT_MOUSE_BUTTON_UP: {
-        to_logical(e.button.x, e.button.y, pointer_x, pointer_y);
+        mouse_position(e.button.x, e.button.y);
         update_hover();
         if (e.button.button == SDL_BUTTON_RIGHT && hovered) right_clicked = hovered;
         if (e.button.button == SDL_BUTTON_LEFT) {
@@ -1742,7 +1745,7 @@ struct qui_app {
         dirty = true;
         break;
       case SDL_EVENT_DROP_POSITION:
-        to_logical(e.drop.x, e.drop.y, pointer_x, pointer_y);
+        mouse_position(e.drop.x, e.drop.y);
         dirty = true;
         break;
       case SDL_EVENT_DROP_COMPLETE:
@@ -2177,7 +2180,9 @@ struct qui_app {
     for (const ShaderDraw &draw : engine.previous.shaders) text_blob += backend->shader_error(draw.hash);
     results.assign(text_at + text_blob.size(), 0);
     uint8_t *p = results.data();
-    const float header[] = {logical_w - inset_left - inset_right, logical_h - inset_top - inset_bottom, dpr, dt, pointer_x, pointer_y};
+    const bool report_pointer = !mouse_outside || pointer_down || pointer_tapped || drag_end || pan_end || clicked || right_clicked;
+    const float header[] = {logical_w - inset_left - inset_right, logical_h - inset_top - inset_bottom, dpr, dt,
+                            report_pointer ? pointer_x : -1.f, report_pointer ? pointer_y : -1.f};
     const uint32_t offsets[] = {static_cast<uint32_t>(keys_at), static_cast<uint32_t>(keys.size() / 2), static_cast<uint32_t>(text_at), pointer_down || pointer_tapped ? 1u : 0u};
     pointer_tapped = false;
     std::memcpy(p, &kMagic, 4);
