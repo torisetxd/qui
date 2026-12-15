@@ -1262,7 +1262,10 @@ struct Window::Impl {
   }
 };
 
-Window::Window() : impl_(std::make_unique<Impl>(*this)) {}
+Window::Window() : Window(ColorFallbackPolicy::Enlarged) {}
+
+Window::Window(ColorFallbackPolicy color_fallback_policy)
+    : canvas(color_fallback_policy), impl_(std::make_unique<Impl>(*this)) {}
 Window::~Window() = default;
 bool Window::open(const char *title, const char *app_id, int width, int height,
                   float radius, bool opaque) {

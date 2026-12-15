@@ -142,7 +142,10 @@ uint32_t pack_color(Color color) {
 namespace qui {
 using namespace canvas;
 
-Canvas::Canvas() { engine_.transparent = true; }
+Canvas::Canvas() : Canvas(ColorFallbackPolicy::Enlarged) {}
+
+Canvas::Canvas(ColorFallbackPolicy color_fallback_policy)
+    : engine_(color_fallback_policy) { engine_.transparent = true; }
 
 void Canvas::begin_frame(int width, int height, double x, double y) {
   pointer(x, y);

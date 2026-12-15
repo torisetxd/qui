@@ -245,7 +245,10 @@ void ListState::compute_range() {
   visible = last - top + 1;
 }
 
-Engine::Engine() {
+Engine::Engine() : Engine(ColorFallbackPolicy::Enlarged) {}
+
+Engine::Engine(ColorFallbackPolicy color_fallback_policy)
+    : fonts(color_fallback_policy) {
   sans_regular_ = system_font(false, 400);
   sans_medium_ = system_font(false, 500);
   sans_bold_ = system_font(false, 700);

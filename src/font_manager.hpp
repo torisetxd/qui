@@ -76,9 +76,12 @@ struct AtlasRegion {
   float v1 = 0.0f;
 };
 
+enum class ColorFallbackPolicy { Enlarged, MatchText, PreferPrimary };
+
 class FontManager {
  public:
   FontManager();
+  explicit FontManager(ColorFallbackPolicy color_fallback_policy);
   ~FontManager();
 
   FontManager(const FontManager &) = delete;
@@ -182,6 +185,7 @@ class FontManager {
   std::vector<AtlasUpload> pending_uploads_;
   std::unordered_map<RgbaUploadKey, AtlasRegion, RgbaUploadKeyHash>
       rgba_upload_cache_;
+  const ColorFallbackPolicy color_fallback_policy_;
   std::unordered_map<uint64_t, FontInstanceId> fallback_fonts_;
   uint64_t glyph_rasterizations_ = 0;
   uint64_t glyph_cache_hits_ = 0;

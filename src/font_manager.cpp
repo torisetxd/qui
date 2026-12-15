@@ -65,7 +65,10 @@ struct FontManager::FontInstance {
   }
 };
 
-FontManager::FontManager() {
+FontManager::FontManager() : FontManager(ColorFallbackPolicy::Enlarged) {}
+
+FontManager::FontManager(ColorFallbackPolicy color_fallback_policy)
+    : color_fallback_policy_(color_fallback_policy) {
   init_system_fonts();
   if (FT_Init_FreeType(&library_) != 0) {
     std::fprintf(stderr, "font: FT_Init_FreeType failed\n");
@@ -276,6 +279,8 @@ bool emoji_presentation(uint32_t codepoint) {
 
 FontInstanceId FontManager::font_for_codepoint(FontInstanceId preferred,
                                                 uint32_t codepoint, bool emoji) {
+  if (color_fallback_policy_ == ColorFallbackPolicy::PreferPrimary)
+    emoji = false;
   if (!valid_font(preferred) || codepoint > 0x10ffff)
     return preferred;
   if (has_codepoint(preferred, codepoint) &&
@@ -305,7 +310,8 @@ FontInstanceId FontManager::font_for_codepoint(FontInstanceId preferred,
       // the text's size it reads smaller than the letters beside it. Draw it
       // larger, about as tall as an inline image; the painter centers color
       // glyphs in the line, so the line height does not change.
-      if (FT_HAS_COLOR(fonts_[candidate - 1]->face)) {
+      if (color_fallback_policy_ == ColorFallbackPolicy::Enlarged &&
+          FT_HAS_COLOR(fonts_[candidate - 1]->face)) {
         const FontInstanceId larger =
             load_font_face(font.path, font.index, pixel_size * kEmojiScale,
                            ligatures_enabled, subpixel_text, font.weight);

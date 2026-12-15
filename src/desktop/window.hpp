@@ -26,6 +26,7 @@ struct Events {
 class Window {
 public:
   Window();
+  explicit Window(ColorFallbackPolicy color_fallback_policy);
   ~Window();
   Window(const Window &) = delete;
   Window &operator=(const Window &) = delete;

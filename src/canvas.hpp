@@ -291,6 +291,7 @@ namespace qui {
 class Canvas {
  public:
   Canvas();
+  explicit Canvas(ColorFallbackPolicy color_fallback_policy);
   void begin_frame(int width, int height, double x = 0, double y = 0);
   void pointer(double x, double y);
   canvas::Id hit(double x, double y) const;

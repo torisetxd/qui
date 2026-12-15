@@ -292,6 +292,7 @@ class Engine {
   void begin_tree();
  public:
   Engine();
+  explicit Engine(ColorFallbackPolicy color_fallback_policy);
   ~Engine();
 
   void decode(const uint8_t *wire, size_t len);
