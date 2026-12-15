@@ -127,6 +127,8 @@ target_link_libraries(app PRIVATE qui::qui)
 
 Or check it out as a subfolder (or git submodule) and use `add_subdirectory(qui)`. `#include "qui.hpp"` then works with no extra include paths. For the Linux desktop tools, also link `qui::sys` and include `qui_sys.hpp` (set `-DQUI_BUILD_SYS=OFF` to skip it).
 
+For device-pixel editors and other highly customized native C++ views, [Canvas](docs/canvas.md) exposes the engine’s clipped drawing, fonts, text picking and typed widget targets. `-DQUI_BUILD_DESKTOP=ON` adds `qui::desktop`, a Wayland/Vulkan canvas window with clipboard, file transfers and raw keyboard and pointer events. This optional target does not change `Ui` or the browser DOM.
+
 ### Ship to the web
 
 Install the CLI once from this repo, then build any qui app into a static folder:
@@ -193,6 +195,7 @@ When changing the framework itself:
 | `src/qui.hpp`, `src/qui_c.h` | C++ API and the C ABI |
 | `src/engine.cpp` | Decodes frames, runs layout, builds paint lists and damage |
 | `src/app.cpp`, `src/input.cpp` | Window, events, offscreen mode and text editing |
+| `src/canvas.hpp`, `src/desktop/` | Native C++ canvas, optional Wayland host and Vulkan presentation |
 | `src/gl.cpp`, `src/cpu.cpp` | GPU and CPU renderers |
 | `src/font_manager.cpp`, `src/text_shaper.cpp` | Fonts, glyph cache and shaping |
 | `web/qui.js` | Browser DOM patcher |
