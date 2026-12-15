@@ -289,6 +289,7 @@ class Canvas;
 
 class Engine {
   friend class Canvas;
+  void begin_tree();
  public:
   Engine();
   ~Engine();

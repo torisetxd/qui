@@ -4,7 +4,9 @@
 
 Use `fonts().load_font` and `shaper().shape_line` or `shape_line_single`. Style spans use UTF-8 bytes and `canvas::pack_color`. `ShapedLine::total_advance`, `nearest_byte(x, byte_count)` and `byte_at_or_after(x, byte_count)` measure and pick clusters. Treat returned lines as borrowed; consume with `text(line, x, baseline)` before the next shape or frame. `glyph` also draws uploaded RGBA atlas regions with `color_bitmap=true`.
 
-Give every `target(id, bounds)` or `widget(id, bounds, paint)` a unique nonzero ID. The latter clips its callback `(Canvas &, canvas::Response)` to bounds. Hover comes from the previous frame. Call `pointer(x,y)` on motion and `press()`/`release()` for buttons. `hit(x,y)` picks the last painted visible target. For editable fields, retain a `canvas::TextInput` and bind it with `text_input` every frame. Dispatch `pointer_pressed()` for focus, `handle_key` for editing, and `insert_text` for paste. Keep bound states alive through event dispatch.
+Give every `target(id, bounds)` or `widget(id, bounds, paint)` a unique positive ID below 2^63. The latter clips its callback `(Canvas &, canvas::Response)` to bounds. Hover comes from the previous frame. Call `pointer(x,y)` on motion and `press()`/`release()` for buttons. `hit(x,y)` picks the last painted visible target. For editable fields, retain a `canvas::TextInput` and bind it with `text_input` every frame. Dispatch `pointer_pressed()` for focus, `handle_key` for editing, and `insert_text` for paste. Keep bound states alive through event dispatch.
+
+For dynamic menus or tab strips keep a `Canvas::Targets<Action>` constructed with the canvas. Call `add(bounds, action)` per item, in paint order. `pointed()` picks the last visible action in this group at the current pointer position, independently of other groups. It returns a borrowed pointer valid until the group is rebuilt. The engine clips and expires targets every frame; no manual clearing is needed. The high ID bit is reserved for these groups.
 
 ## Wayland/Vulkan host
 

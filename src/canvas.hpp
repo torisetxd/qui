@@ -304,6 +304,34 @@ class Canvas {
     pop_clip();
     return response;
   }
+  template<class T> class Targets {
+   public:
+    explicit Targets(Canvas &canvas) : canvas_(canvas), group_(++canvas.next_group_) {}
+    Targets(const Targets &) = delete;
+    Targets &operator=(const Targets &) = delete;
+
+    canvas::Response add(canvas::RectI bounds, T action) {
+      if (frame_ != canvas_.engine_.frame_number) {
+        actions_.clear();
+        frame_ = canvas_.engine_.frame_number;
+      }
+      actions_.push_back(std::move(action));
+      return canvas_.target((uint64_t(group_) << 32) | actions_.size(), bounds);
+    }
+
+    const T *pointed() const {
+      if (frame_ != canvas_.engine_.frame_number) return nullptr;
+      const auto index = static_cast<uint32_t>(canvas_.pick(canvas_.pointer_x_, canvas_.pointer_y_, group_));
+      return index && index <= actions_.size() ? &actions_[index - 1] : nullptr;
+    }
+
+   private:
+    Canvas &canvas_;
+    uint32_t group_;
+    uint64_t frame_ = 0;
+    std::vector<T> actions_;
+  };
+
   void press() { engine_.ui.pressed = engine_.ui.hovered; }
   void release() { engine_.ui.pressed = 0; }
   void push_clip(canvas::RectI clip);
@@ -333,6 +361,8 @@ class Canvas {
     canvas::TextInput *state = nullptr;
     canvas::TextInputCallbacks callbacks;
   };
+  canvas::Id pick(double x, double y, uint32_t group, bool inputs_only = false) const;
+  uint32_t next_group_ = 0x80000000u;
   Engine engine_;
   std::vector<IRect> clips_;
   double pointer_x_ = 0, pointer_y_ = 0;

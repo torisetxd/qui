@@ -257,7 +257,7 @@ Engine::Engine() {
   previous.instances.reserve(16384);
 }
 
-void Engine::decode(const uint8_t *wire, size_t len) {
+void Engine::begin_tree() {
   menu_open = false;
   nodes.clear();
   lines.clear();
@@ -272,7 +272,10 @@ void Engine::decode(const uint8_t *wire, size_t len) {
   root.dir = DirStack;
   root.w_mode = root.h_mode = SizePx;
   nodes.push_back(root);
+}
 
+void Engine::decode(const uint8_t *wire, size_t len) {
+  begin_tree();
   std::vector<int32_t> stack{0};
   Reader in(wire, len);
 

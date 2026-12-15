@@ -146,16 +146,20 @@ Canvas::Canvas() { engine_.transparent = true; }
 
 void Canvas::begin_frame(int width, int height, double x, double y) {
   pointer(x, y);
-  engine_.decode(nullptr, 0);
+  engine_.begin_tree();
   engine_.layout(width, height, 1);
   engine_.paint();
   clips_.assign(1, {0, 0, width, height});
   text_inputs_.clear();
 }
 
-Id Canvas::hit(double x, double y) const {
+Id Canvas::hit(double x, double y) const { return pick(x, y, 0); }
+
+Id Canvas::pick(double x, double y, uint32_t group, bool inputs_only) const {
   for (auto it = engine_.hits.rbegin(); it != engine_.hits.rend(); ++it) {
     const auto &h = *it;
+    if (group && (h.id >> 32) != group) continue;
+    if (inputs_only && !text_inputs_.contains(h.id)) continue;
     if (x >= h.cx0 && x < h.cx1 && y >= h.cy0 && y < h.cy1 &&
         x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) return h.id;
   }
@@ -228,9 +232,7 @@ bool Canvas::pointer_in(RectI bounds) const {
 }
 
 bool Canvas::pointer_over_text_input() const {
-  return std::any_of(
-      text_inputs_.begin(), text_inputs_.end(),
-      [this](const auto &entry) { return pointer_in(entry.second.bounds); });
+  return pick(pointer_x_, pointer_y_, 0, true) != no_id;
 }
 
 void Canvas::text_input(Id id, RectI bounds, TextInput &state,
@@ -241,7 +243,7 @@ void Canvas::text_input(Id id, RectI bounds, TextInput &state,
 }
 
 void Canvas::pointer_pressed() {
-  const auto id = hit(pointer_x_, pointer_y_);
+  const auto id = pick(pointer_x_, pointer_y_, 0, true);
   const auto it = text_inputs_.find(id);
   if (it == text_inputs_.end()) return clear_focus();
   auto &input = it->second;
