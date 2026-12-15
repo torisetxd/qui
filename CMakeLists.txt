@@ -16,6 +16,13 @@ add_library(qui STATIC src/canvas.cpp src/app.cpp src/cpu.cpp src/drive.cpp src/
 target_compile_features(qui PUBLIC cxx_std_20)
 target_include_directories(qui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(qui PRIVATE PkgConfig::QUI_DEPS)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  pkg_check_modules(QUI_WAYLAND QUIET IMPORTED_TARGET wayland-client)
+  if(QUI_WAYLAND_FOUND)
+    target_compile_definitions(qui PRIVATE QUI_WAYLAND_TITLE_BAR)
+    target_link_libraries(qui PRIVATE PkgConfig::QUI_WAYLAND)
+  endif()
+endif()
 add_library(qui::qui ALIAS qui)
 # Apps fill Style with designated initializers; clang can accept them out of
 # declaration order, which gcc never does.

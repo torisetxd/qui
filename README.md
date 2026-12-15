@@ -100,7 +100,7 @@ Also missing: animated images and right-to-left paragraph direction. Android APK
 
 ## Getting started
 
-You need Go 1.24 or newer. Native builds also need `sdl3 freetype2 harfbuzz fontconfig` through pkg-config, and `qui/sys` needs `gio-2.0 gio-unix-2.0 libpipewire-0.3`.
+You need Go 1.24 or newer. Native builds also need `sdl3 freetype2 harfbuzz fontconfig` through pkg-config. On Linux, install `wayland-client` for double-click maximize and restore on custom title bars (CMake detects it automatically; Go builds without it use `-tags qui_nowayland`). `qui/sys` needs `gio-2.0 gio-unix-2.0 libpipewire-0.3`.
 
 Clone qui next to your app:
 

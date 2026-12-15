@@ -9,6 +9,9 @@
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_tray.h>
+#if defined(QUI_WAYLAND_TITLE_BAR)
+#include "wayland_title_bar.hpp"
+#endif
 #if defined(__GLIBC__)
 #include <malloc.h>
 #endif
@@ -538,8 +541,12 @@ struct qui_app {
   double smooth_next = 0, smooth_last = 0;
   double ease_next = 0;
   double trimmed_at = 0;
-  bool hit_drag = false;
-  double drag_click_at = 0;
+  bool hit_drag = false, title_pressed = false;
+  SDL_Point drag_position{}, title_press_position{};
+  uint32_t title_press_time = 0;
+#if defined(QUI_WAYLAND_TITLE_BAR)
+  WaylandTitleBar wayland_title_bar;
+#endif
   uint64_t smooth_id = 0;
   float smooth_left = 0;
   bool smooth_wheel = false;
@@ -741,7 +748,17 @@ struct qui_app {
     }
     if (window) read_size();
 #if !defined(__ANDROID__)
-    if (window && g_borderless) SDL_SetWindowHitTest(window, window_hit_test, this);
+    if (window && g_borderless && SDL_SetWindowHitTest(window, window_hit_test, this)) {
+#if defined(QUI_WAYLAND_TITLE_BAR)
+      wayland_title_bar.watch(window, [this](uint32_t time) {
+        if (!title_double_click(time)) return;
+        SDL_Event event{};
+        event.type = SDL_EVENT_USER;
+        event.user.data1 = this;
+        SDL_PushEvent(&event);
+      });
+#endif
+    }
     if (window && !headless) SDL_StartTextInput(window);
 #endif
     if (window && headless) {
@@ -784,9 +801,20 @@ struct qui_app {
       if (x < drag.x || x >= drag.x + drag.w || y < drag.y || y >= drag.y + drag.h) continue;
       if (hit && hit != drag.id) return SDL_HITTEST_NORMAL;
       app->hit_drag = true;
+      app->drag_position = *area;
       return SDL_HITTEST_DRAGGABLE;
     }
     return SDL_HITTEST_NORMAL;
+  }
+
+  bool title_double_click(uint32_t time) {
+    const bool second = hit_drag && title_pressed && time - title_press_time <= 500 &&
+                        std::abs(drag_position.x - title_press_position.x) <= 5 &&
+                        std::abs(drag_position.y - title_press_position.y) <= 5;
+    title_pressed = hit_drag && !second;
+    title_press_position = drag_position;
+    title_press_time = time;
+    return second;
   }
 
   void request_close() {
@@ -1588,19 +1616,9 @@ struct qui_app {
       case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
         request_close();
         break;
-      case SDL_EVENT_WINDOW_HIT_TEST: {
-        // Where the system reports presses on a drag area (X11), two of them
-        // maximize like a title bar's double click.
-        if (!hit_drag) break;
-        const double t = now();
-        if (t - drag_click_at < 0.5) {
-          drag_click_at = 0;
-          window_action(1);
-        } else {
-          drag_click_at = t;
-        }
+      case SDL_EVENT_WINDOW_HIT_TEST:
+        if (title_double_click(static_cast<uint32_t>(e.common.timestamp / SDL_NS_PER_MS))) window_action(1);
         break;
-      }
       case SDL_EVENT_WINDOW_RESIZED:
       case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
       case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
@@ -1729,6 +1747,7 @@ struct qui_app {
         finger_up(e.tfinger, event_time(e), e.type == SDL_EVENT_FINGER_CANCELED);
         break;
       case SDL_EVENT_USER:
+        if (e.user.data1 == this) window_action(1);
         dirty = true;
         break;
       case SDL_EVENT_KEY_DOWN:
@@ -2443,6 +2462,9 @@ struct qui_app {
       if (cursor) SDL_DestroyCursor(cursor);
     backend.reset();
     if (gl) SDL_GL_DestroyContext(gl);
+#if defined(QUI_WAYLAND_TITLE_BAR)
+    wayland_title_bar.close();
+#endif
     if (window) SDL_DestroyWindow(window);
     if (sdl_ready) SDL_Quit();
   }

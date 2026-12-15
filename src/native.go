@@ -5,6 +5,8 @@ package native
 /*
 #cgo CXXFLAGS: -std=c++20
 #cgo linux,!android pkg-config: sdl3 freetype2 harfbuzz fontconfig
+#cgo linux,!android,!qui_nowayland pkg-config: wayland-client
+#cgo linux,!android,!qui_nowayland CXXFLAGS: -DQUI_WAYLAND_TITLE_BAR
 #cgo linux,!android LDFLAGS: -lstdc++ -lm
 #cgo windows pkg-config: --static sdl3 freetype2 harfbuzz
 #cgo windows LDFLAGS: -static
