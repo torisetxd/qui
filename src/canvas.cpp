@@ -158,9 +158,11 @@ void Canvas::begin_frame(int width, int height, double x, double y) {
 
 Id Canvas::hit(double x, double y) const { return pick(x, y, 0); }
 
-Id Canvas::pick(double x, double y, uint32_t group, bool inputs_only) const {
-  for (auto it = engine_.hits.rbegin(); it != engine_.hits.rend(); ++it) {
-    const auto &h = *it;
+Id Canvas::pick(double x, double y, uint32_t group, PickOrder order,
+                bool inputs_only) const {
+  const size_t count = engine_.hits.size();
+  for (size_t i = 0; i < count; ++i) {
+    const auto &h = engine_.hits[order == PickOrder::First ? i : count - 1 - i];
     if (group && (h.id >> 32) != group) continue;
     if (inputs_only && !text_inputs_.contains(h.id)) continue;
     if (x >= h.cx0 && x < h.cx1 && y >= h.cy0 && y < h.cy1 &&
@@ -235,7 +237,7 @@ bool Canvas::pointer_in(RectI bounds) const {
 }
 
 bool Canvas::pointer_over_text_input() const {
-  return pick(pointer_x_, pointer_y_, 0, true) != no_id;
+  return pick(pointer_x_, pointer_y_, 0, PickOrder::Last, true) != no_id;
 }
 
 void Canvas::text_input(Id id, RectI bounds, TextInput &state,
@@ -246,7 +248,7 @@ void Canvas::text_input(Id id, RectI bounds, TextInput &state,
 }
 
 void Canvas::pointer_pressed() {
-  const auto id = pick(pointer_x_, pointer_y_, 0, true);
+  const auto id = pick(pointer_x_, pointer_y_, 0, PickOrder::Last, true);
   const auto it = text_inputs_.find(id);
   if (it == text_inputs_.end()) return clear_focus();
   auto &input = it->second;

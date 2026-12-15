@@ -370,4 +370,4 @@ To change qui itself (a node kind, op, style field or token), read its `AGENTS.m
 
 ## Native C++ canvas
 
-For exact device-pixel custom widgets use `qui::Canvas` (`canvas.hpp`), which paints through the native Engine. See `docs/canvas.md` for clipping, text, input and presentation. Use `ColorFallbackPolicy::MatchText` for unscaled color fallback fonts, `PreferPrimary` for per-codepoint keycap and emoji tag fallback, and `canvas.shaper().set_force_ltr(true)` for logical LTR code grids. This is native-only, not a replacement for the web DOM.
+For exact device-pixel custom widgets use `qui::Canvas` (`canvas.hpp`), which paints through the native Engine. See `docs/canvas.md` for clipping, text, input and presentation. `Canvas::Targets` picks the last matching action unless constructed with `Canvas::PickOrder::First`. Use `ColorFallbackPolicy::MatchText` for unscaled color fallback fonts, `PreferPrimary` for per-codepoint keycap and emoji tag fallback, and `canvas.shaper().set_force_ltr(true)` for logical LTR code grids. This is native-only, not a replacement for the web DOM.

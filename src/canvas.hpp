@@ -305,9 +305,12 @@ class Canvas {
     pop_clip();
     return response;
   }
+  enum class PickOrder { Last, First };
+
   template<class T> class Targets {
    public:
-    explicit Targets(Canvas &canvas) : canvas_(canvas), group_(++canvas.next_group_) {}
+    explicit Targets(Canvas &canvas, PickOrder order = PickOrder::Last)
+        : canvas_(canvas), group_(++canvas.next_group_), order_(order) {}
     Targets(const Targets &) = delete;
     Targets &operator=(const Targets &) = delete;
 
@@ -322,13 +325,15 @@ class Canvas {
 
     const T *pointed() const {
       if (frame_ != canvas_.engine_.frame_number) return nullptr;
-      const auto index = static_cast<uint32_t>(canvas_.pick(canvas_.pointer_x_, canvas_.pointer_y_, group_));
+      const auto index = static_cast<uint32_t>(canvas_.pick(
+          canvas_.pointer_x_, canvas_.pointer_y_, group_, order_));
       return index && index <= actions_.size() ? &actions_[index - 1] : nullptr;
     }
 
    private:
     Canvas &canvas_;
     uint32_t group_;
+    PickOrder order_;
     uint64_t frame_ = 0;
     std::vector<T> actions_;
   };
@@ -362,7 +367,8 @@ class Canvas {
     canvas::TextInput *state = nullptr;
     canvas::TextInputCallbacks callbacks;
   };
-  canvas::Id pick(double x, double y, uint32_t group, bool inputs_only = false) const;
+  canvas::Id pick(double x, double y, uint32_t group,
+                  PickOrder order = PickOrder::Last, bool inputs_only = false) const;
   uint32_t next_group_ = 0x80000000u;
   Engine engine_;
   std::vector<IRect> clips_;
