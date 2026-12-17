@@ -751,11 +751,12 @@ struct qui_app {
     if (window && g_borderless && SDL_SetWindowHitTest(window, window_hit_test, this)) {
 #if defined(QUI_WAYLAND_TITLE_BAR)
       wayland_title_bar.watch(window, [this](uint32_t time) {
-        if (!title_double_click(time)) return;
+        if (!title_double_click(time)) return hit_drag;
         SDL_Event event{};
         event.type = SDL_EVENT_USER;
         event.user.data1 = this;
         SDL_PushEvent(&event);
+        return false;
       });
 #endif
     }
@@ -796,15 +797,22 @@ struct qui_app {
     }
     const float scale = SDL_GetWindowPixelDensity(win) / app->dpr;
     const float x = static_cast<float>(area->x) * scale, y = static_cast<float>(area->y) * scale;
-    const uint64_t hit = app->hit_test(x, y, false);
-    for (const Engine::DragArea &drag : app->engine.drags) {
+    if (!app->drag_area_at(x, y)) return SDL_HITTEST_NORMAL;
+    app->hit_drag = true;
+    app->drag_position = *area;
+#if defined(QUI_WAYLAND_TITLE_BAR)
+    if (app->wayland_title_bar.active()) return SDL_HITTEST_NORMAL;
+#endif
+    return SDL_HITTEST_DRAGGABLE;
+  }
+
+  bool drag_area_at(float x, float y) const {
+    const uint64_t hit = hit_test(x, y, false);
+    for (const Engine::DragArea &drag : engine.drags) {
       if (x < drag.x || x >= drag.x + drag.w || y < drag.y || y >= drag.y + drag.h) continue;
-      if (hit && hit != drag.id) return SDL_HITTEST_NORMAL;
-      app->hit_drag = true;
-      app->drag_position = *area;
-      return SDL_HITTEST_DRAGGABLE;
+      return !hit || hit == drag.id;
     }
-    return SDL_HITTEST_NORMAL;
+    return false;
   }
 
   bool title_double_click(uint32_t time) {
@@ -1672,6 +1680,9 @@ struct qui_app {
         mouse_position(e.button.x, e.button.y);
         update_hover();
         if (e.button.button == SDL_BUTTON_LEFT) {
+#if defined(QUI_WAYLAND_TITLE_BAR)
+          if (wayland_title_bar.active() && drag_area_at(pointer_x, pointer_y)) break;
+#endif
           fling_id = smooth_id = 0;
           pointer_down = true;
           pointer_tapped = true;

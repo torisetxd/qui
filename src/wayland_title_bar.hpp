@@ -10,9 +10,9 @@
 
 namespace qui {
 
-// SDL's Wayland driver consumes draggable presses without emitting
-// SDL_EVENT_WINDOW_HIT_TEST. Observe the same seat on SDL's event queue;
-// SDL still owns the surface, dispatch, interactive moves and resize grabs.
+// SDL starts a compositor move on every draggable press, including the
+// second click. Decide on SDL's Wayland queue so a move uses the serial
+// of the exact press that started it, even when several arrive together.
 class WaylandTitleBar {
   struct Seat {
     WaylandTitleBar *owner;
@@ -35,10 +35,21 @@ class WaylandTitleBar {
   wl_surface *surface_ = nullptr;
   wl_registry *registry_ = nullptr;
   std::unordered_map<uint32_t, Seat> seats_;
-  std::function<void(uint32_t)> press_;
+  SDL_PropertiesID props_ = 0;
+  std::function<bool(uint32_t)> should_move_;
+
+  void move(wl_seat *seat, uint32_t serial) const {
+    auto *toplevel = static_cast<wl_proxy *>(SDL_GetPointerProperty(props_, SDL_PROP_WINDOW_WAYLAND_XDG_TOPLEVEL_POINTER, nullptr));
+    if (!toplevel) return;
+    // xdg-shell v1 move(seat, serial), without a wayland-scanner dependency for cgo.
+    constexpr uint32_t kXdgToplevelMove = 5;
+    wl_proxy_marshal(toplevel, kXdgToplevelMove, seat, serial);
+  }
 
  public:
-  void watch(SDL_Window *window, std::function<void(uint32_t)> press) {
+  bool active() const { return !seats_.empty(); }
+
+  void watch(SDL_Window *window, std::function<bool(uint32_t)> should_move) {
     static constexpr wl_pointer_listener pointer_events = {
         .enter = [](void *data, wl_pointer *, uint32_t, wl_surface *surface, wl_fixed_t, wl_fixed_t) {
           auto &seat = *static_cast<Seat *>(data);
@@ -46,9 +57,10 @@ class WaylandTitleBar {
         },
         .leave = [](void *data, wl_pointer *, uint32_t, wl_surface *) { static_cast<Seat *>(data)->inside = false; },
         .motion = [](void *, wl_pointer *, uint32_t, wl_fixed_t, wl_fixed_t) {},
-        .button = [](void *data, wl_pointer *, uint32_t, uint32_t time, uint32_t button, uint32_t state) {
+        .button = [](void *data, wl_pointer *, uint32_t serial, uint32_t time, uint32_t button, uint32_t state) {
           auto &seat = *static_cast<Seat *>(data);
-          if (seat.inside && button == 0x110 && state == WL_POINTER_BUTTON_STATE_PRESSED) seat.owner->press_(time);
+          if (!seat.inside || button != 0x110 || state != WL_POINTER_BUTTON_STATE_PRESSED) return;
+          if (seat.owner->should_move_(time)) seat.owner->move(seat.seat, serial);
         },
         .axis = [](void *, wl_pointer *, uint32_t, uint32_t, wl_fixed_t) {},
         .frame = [](void *, wl_pointer *) {},
@@ -81,11 +93,11 @@ class WaylandTitleBar {
         .global_remove = [](void *data, wl_registry *, uint32_t name) { static_cast<WaylandTitleBar *>(data)->seats_.erase(name); },
     };
 
-    const auto props = SDL_GetWindowProperties(window);
-    auto *display = static_cast<wl_display *>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER, nullptr));
-    surface_ = static_cast<wl_surface *>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr));
+    props_ = SDL_GetWindowProperties(window);
+    auto *display = static_cast<wl_display *>(SDL_GetPointerProperty(props_, SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER, nullptr));
+    surface_ = static_cast<wl_surface *>(SDL_GetPointerProperty(props_, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr));
     if (!display || !surface_) return;
-    press_ = std::move(press);
+    should_move_ = std::move(should_move);
     registry_ = wl_display_get_registry(display);
     wl_registry_add_listener(registry_, &registry_events, this);
   }
