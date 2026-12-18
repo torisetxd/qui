@@ -1230,8 +1230,11 @@ struct qui_app {
   void set_preedit(std::string_view text, size_t cursor) {
     InputState *state = focused_input();
     if (!state || state->password) return;
+    cursor = std::min(cursor, text.size());
+    // Wayland can echo an empty preedit when scrolling moves the IME rectangle.
+    if (state->preedit == text && (text.empty() || state->preedit_cursor == cursor)) return;
     state->preedit.assign(text);
-    state->preedit_cursor = std::min(cursor, state->preedit.size());
+    state->preedit_cursor = cursor;
     input_touched(*state);
   }
 
