@@ -201,6 +201,6 @@ When changing the framework itself:
 | `web/qui.js` | Browser DOM patcher |
 | `tools/gen` (`spec.txt`) | Wire format and style source, and the code generator |
 | `docs/cpp.md` | The C++ API without function bodies, generated from `src/qui.hpp` |
-| `cmd/qui` | The `qui build` command |
+| `cmd/qui` | The `qui build` and `qui icons` commands |
 | `sys/` | Linux install, services and capture |
 | `examples/` | Showcase, landing page and billing dashboard |

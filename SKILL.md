@@ -231,6 +231,8 @@ if ui.IconButton(send, "Send", qui.Style{}).Clicked { ... }
 
 `NewSvg` once (a package var), then `Icon` each frame: the SVG text goes to the engine the first time and later frames send its hash. It draws one color, `Fg` (`Ink` by default), in a 20px box unless sized (only `W` makes it square); the document's own colors are ignored. Supported: `path` (all commands, `evenodd`), `circle`, `ellipse`, `rect` (with `rx`/`ry`), `line`, `polyline`, `polygon`, `g`, `transform`, `fill="none"`, strokes with width, caps and joins, opacity, and `style="..."` for those properties; gradients, `use`, clip paths, masks and text are skipped. Natively it is rasterized by FreeType at the exact pixel size and cached in the atlas, so it stays sharp at any scale; on the web it is a CSS mask. A `Label` makes it role=img, otherwise it is hidden from assistive tech. `IconButton(svg, label, style)` is a 32px focusable button (role=button) with a 20px icon, Muted and Ink on hover unless `Fg` is set; `Role: qui.RoleButton` on any `Hit` box gives the same keyboard, hover and accessibility behaviour to a custom button such as icon plus text. C++: `constexpr qui::Svg send{R"(<svg ...>)"};`, `ui.icon(send, style)`, `ui.icon_button(send, label, style)`.
 
+To pull and validate copy-in icons from Iconify (or local `.svg` files) without shipping whole icon packages, use `qui icons add [-o icons_gen.go] [var=]pack:icon ...`, `qui icons sync`, `qui icons search <pack> <query>`, and `qui icons check`. Pass `-o icons.hpp` for C++.
+
 ## Rich text
 
 ```go

@@ -53,17 +53,28 @@ type artifact struct {
 }
 
 func main() {
-	if len(os.Args) < 2 || os.Args[1] != "build" {
-		fmt.Fprintln(os.Stderr, "usage: qui build [flags] [app folder]")
+	if len(os.Args) < 2 {
+		fmt.Fprintln(os.Stderr, "usage: qui <build|icons> [flags] [args]")
 		os.Exit(2)
 	}
-	o, err := parseArgs(os.Args[2:])
-	if err == nil {
-		err = build(o)
-	}
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "qui build:", err)
-		os.Exit(1)
+	switch os.Args[1] {
+	case "build":
+		o, err := parseArgs(os.Args[2:])
+		if err == nil {
+			err = build(o)
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "qui build:", err)
+			os.Exit(1)
+		}
+	case "icons":
+		if err := runIcons(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "qui icons:", err)
+			os.Exit(1)
+		}
+	default:
+		fmt.Fprintln(os.Stderr, "usage: qui <build|icons> [flags] [args]")
+		os.Exit(2)
 	}
 }
 
