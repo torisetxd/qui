@@ -37,7 +37,7 @@ const flexAlign = { [Align.Start]: "flex-start", [Align.Center]: "center", [Alig
 const selfAlign = { [Align.Start]: "start", [Align.Center]: "center", [Align.End]: "end", [Align.Stretch]: "stretch", [Align.Between]: "start" };
 
 const baseCss = `
-.qui-root { position: relative; width: 100%; height: 100%; display: grid; overflow: hidden;
+.qui-root { position: relative; width: 100%; height: 100%; display: grid; place-items: start; overflow: hidden;
   font: 14px/20px var(--qui-sans); color: var(--qui-Ink); background: var(--qui-Background); }
 .qui-root * { box-sizing: border-box; min-width: 0; min-height: 0; margin: 0; }
 .qui-btn { padding: 6px 12px; border: 0; border-radius: 6px; background: var(--qui-Item); color: var(--qui-Ink);
@@ -241,8 +241,6 @@ function css(node, parent) {
     if ((node.wMode ?? Size.Fit) === Size.Fit) s += "width:20px;";
     if ((node.hMode ?? Size.Fit) === Size.Fit) s += (node.wMode ?? Size.Fit) === Size.Fit ? "height:20px;" : "aspect-ratio:1;";
   }
-  const row = parent.dir === Dir.Row && parent.kind !== Kind.List;
-  const column = parent.dir === Dir.Column && parent.kind !== Kind.List;
   const wMode = node.wMode ?? Size.Fit;
   const hMode = node.hMode ?? Size.Fit;
   s += sizeCss(wMode, node.wVal, "width") + sizeCss(hMode, node.hVal, "height");
@@ -253,20 +251,23 @@ function css(node, parent) {
     if ((node.kind === Kind.Box || node.kind === Kind.Shader) && !node.hit && !node.scroll && !node.gestures) s += "pointer-events:none;";
     if (wMode === Size.Fill) s += "width:100%;";
     if (hMode === Size.Fill) s += "height:100%;";
-  } else if (row) {
-    s += wMode === Size.Fill ? `flex:${node.wVal} 1 0;` : wMode === Size.Fit ? "flex:0 1 auto;" : "flex:0 0 auto;";
-    if (hMode === Size.Fill) s += "align-self:stretch;";
-  } else if (column) {
-    const stretches = hMode === Size.Fill && !parent.scroll;
-    s += stretches ? `flex:${node.hVal} 1 ${parent.hDef ? "0" : "auto"};` : "flex:0 0 auto;";
-    if (wMode === Size.Fill) s += "align-self:stretch;";
   } else if (parent.kind === Kind.List) {
     s += "width:100%;";
     if (parent.gap) s += `margin-bottom:${parent.gap}px;`;
   } else {
-    s += "grid-area:1/1;";
-    s += `justify-self:${wMode === Size.Fill ? "stretch" : selfAlign[parent.align ?? 0]};`;
-    s += `align-self:${hMode === Size.Fill ? "stretch" : selfAlign[parent.justify ?? 0]};`;
+    const row = parent.dir === Dir.Row;
+    const column = parent.dir === Dir.Column;
+    if (row) {
+      s += wMode === Size.Fill ? `flex:${node.wVal} 1 0;` : wMode === Size.Fit ? "flex:0 1 auto;" : "flex:0 0 auto;";
+    } else if (column) {
+      const stretches = hMode === Size.Fill && !parent.scroll;
+      s += stretches ? `flex:${node.hVal} 1 ${parent.hDef ? "0" : "auto"};` : "flex:0 0 auto;";
+    } else {
+      s += "grid-area:1/1;";
+    }
+    // CSS stretch falls back to start when capped. Size explicitly so the parent can still align the item.
+    if (!row && wMode === Size.Fill) s += node.maxW ? "width:100%;" : column ? "align-self:stretch;" : "justify-self:stretch;";
+    if (!column && hMode === Size.Fill) s += node.maxH ? "height:100%;" : "align-self:stretch;";
   }
 
   if (node.minW) s += `min-width:${node.minW}px;`;
@@ -302,7 +303,7 @@ function css(node, parent) {
   }
 
   if (node.kind === Kind.Box) {
-    if (node.dir === Dir.Stack) s += "display:grid;";
+    if (node.dir === Dir.Stack) s += `display:grid;place-items:${selfAlign[node.justify ?? 0]} ${selfAlign[node.align ?? 0]};`;
     else s += `display:flex;flex-direction:${node.dir === Dir.Row ? "row" : "column"};`;
     if (node.gap) s += `gap:${node.gap}px;`;
     if (node.wrap && node.dir === Dir.Row) s += "flex-wrap:wrap;align-content:flex-start;";
