@@ -2,7 +2,7 @@
 # Run `go run ./tools/gen` after editing; `go run ./tools/gen -check` fails
 # when a generated file is stale.
 
-version 33
+version 34
 
 kind Box 0
 kind Text 1
@@ -126,6 +126,9 @@ op Scroll 21 +scroll +clip@native "Scrolls vertically; needs a bounded height."
 op NoScrollbar 65 +no_scrollbar
   "A `Scroll` box or `Virtual` list scrolls without drawing a scrollbar or
   taking scrollbar drags. On the web it is `scrollbar-width: none`."
+op NoShrink 72 +no_shrink
+  "A `Fit` width child of a row keeps its width when the row runs out of
+  room; its `Fit` siblings shrink instead. On the web it is `flex-shrink: 0`."
 op ScrollTo 43 scroll_to:f32 +has_scroll_to "Sets the scroll offset of a `Scroll` box this frame."
 op Hit 22 hit:u8 "Reports pointer input for the box."
 op Select 54 +select native=custom
@@ -288,6 +291,9 @@ style Style cursor cursor Cursor
   "The mouse pointer over a hit box and the hits inside it, as CSS cursor
   does; CursorAuto (zero) points at buttons and links, shows the text cursor
   over inputs and selectable text, and the arrow elsewhere."
+style Style no_shrink flag NoShrink
+  "Keeps this box at its fit width in a row that is too narrow, so the other
+  fit children shrink (and ellipsize) instead, as CSS flex-shrink: 0 does."
 
 style TextStyle klass class go=Class "Class names registered with define_text_class (Go Ui.TextClass), separated by spaces."
 style TextStyle size f32 FontSize

@@ -72,6 +72,7 @@ struct NodeProps {
   bool clip = false;
   bool scroll = false;
   bool no_scrollbar = false;
+  bool no_shrink = false;
   bool has_scroll_to = false;
   bool drag = false;
   bool wrap = false;
@@ -114,6 +115,7 @@ bool decode_props(uint8_t op, NodeProps &n, Reader &in) {
     case wire::OpClip: n.clip = true; return true;
     case wire::OpScroll: n.scroll = true; n.clip = true; return true;
     case wire::OpNoScrollbar: n.no_scrollbar = true; return true;
+    case wire::OpNoShrink: n.no_shrink = true; return true;
     case wire::OpScrollTo: n.scroll_to = in.template read<float>(); n.has_scroll_to = true; return true;
     case wire::OpHit: n.hit = in.template read<uint8_t>(); return true;
     case wire::OpEase: n.ease = in.template read<float>(); return true;

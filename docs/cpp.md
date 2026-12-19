@@ -96,6 +96,9 @@ struct Style {
   // does; CursorAuto (zero) points at buttons and links, shows the text cursor
   // over inputs and selectable text, and the arrow elsewhere.
   uint8_t cursor = 0;
+  // Keeps this box at its fit width in a row that is too narrow, so the other
+  // fit children shrink (and ellipsize) instead, as CSS flex-shrink: 0 does.
+  bool no_shrink = false;
 };
 
 struct TextStyle {

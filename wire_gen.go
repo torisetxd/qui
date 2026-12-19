@@ -2,7 +2,7 @@
 
 package qui
 
-const wireVersion = 33
+const wireVersion = 34
 
 const (
 	opEnd            = 0
@@ -77,6 +77,7 @@ const (
 	opCrop           = 69
 	opFont           = 70
 	opLineHeight     = 71
+	opNoShrink       = 72
 )
 
 const (

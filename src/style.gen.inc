@@ -60,6 +60,9 @@ struct Style {
   // does; CursorAuto (zero) points at buttons and links, shows the text cursor
   // over inputs and selectable text, and the arrow elsewhere.
   uint8_t cursor = 0;
+  // Keeps this box at its fit width in a row that is too narrow, so the other
+  // fit children shrink (and ellipsize) instead, as CSS flex-shrink: 0 does.
+  bool no_shrink = false;
 };
 
 struct TextStyle {
@@ -168,6 +171,7 @@ inline void encode(std::vector<uint8_t> &b, const Style &s, [[maybe_unused]] boo
   if (s.fixed) b.push_back(wire::OpFixed);
   if (s.no_scrollbar) b.push_back(wire::OpNoScrollbar);
   if (s.cursor) u8(b, wire::OpCursor, s.cursor);
+  if (s.no_shrink) b.push_back(wire::OpNoShrink);
 }
 
 // Fills the fields of `s` left at zero from the class `b`.
@@ -213,6 +217,7 @@ inline void merge(Style &s, const Style &b) {
   s.fixed = s.fixed || b.fixed;
   s.no_scrollbar = s.no_scrollbar || b.no_scrollbar;
   if (!s.cursor) s.cursor = b.cursor;
+  s.no_shrink = s.no_shrink || b.no_shrink;
 }
 
 inline void encode(std::vector<uint8_t> &b, const TextStyle &s, [[maybe_unused]] bool reduce_motion) {

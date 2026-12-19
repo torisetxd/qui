@@ -47,6 +47,7 @@ The stream starts with `Frame` and then holds nodes in pre-order. A node is
 | `Clip` 20 | none |  |
 | `Scroll` 21 | none | Scrolls vertically; needs a bounded height. |
 | `NoScrollbar` 65 | none | A `Scroll` box or `Virtual` list scrolls without drawing a scrollbar or taking scrollbar drags. On the web it is `scrollbar-width: none`. |
+| `NoShrink` 72 | none | A `Fit` width child of a row keeps its width when the row runs out of room; its `Fit` siblings shrink instead. On the web it is `flex-shrink: 0`. |
 | `ScrollTo` 43 | `scroll_to:f32` | Sets the scroll offset of a `Scroll` box this frame. |
 | `Hit` 22 | `hit:u8` | Reports pointer input for the box. |
 | `Select` 54 | none | Starts a selection root, so a mouse selection that begins inside stays inside. The frame root is one, so all text is selectable unless turned off. |

@@ -7,7 +7,7 @@ namespace qui {
 
 namespace wire {
 
-inline constexpr uint8_t kVersion = 33;
+inline constexpr uint8_t kVersion = 34;
 inline constexpr int kThemeCount = 4;
 inline constexpr int kTokenCount = 19;
 
@@ -84,6 +84,7 @@ enum Op : uint8_t {
   OpCrop = 69,
   OpFont = 70,
   OpLineHeight = 71,
+  OpNoShrink = 72,
 };
 
 enum Kind : uint8_t {

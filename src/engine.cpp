@@ -635,14 +635,14 @@ void Engine::distribute_width(Node &node) {
       case SizePx: c.w = clamp_size(c.w_val, c.min_w, c.max_w); fixed += c.w; break;
       case SizePct: c.w = clamp_size(inner * c.w_val / 100, c.min_w, c.max_w); fixed += c.w; break;
       case SizeFill: weights += c.w_val; break;
-      default: c.w = c.iw; fixed += c.w; fit_base += c.iw; break;
+      default: c.w = c.iw; fixed += c.w; if (!c.no_shrink) fit_base += c.iw; break;
     }
   });
   float free_space = inner - fixed - (flow > 1 ? node.gap * static_cast<float>(flow - 1) : 0);
   if (free_space < 0 && fit_base > 0) {
     const float shrink = std::min(-free_space, fit_base);
     each_child(nodes, node, [&](Node &c) {
-      if (in_flow(c) && c.w_mode == SizeFit)
+      if (in_flow(c) && c.w_mode == SizeFit && !c.no_shrink)
         c.w = clamp_size(c.iw - c.iw / fit_base * shrink, c.min_w, c.max_w);
     });
     free_space = 0;

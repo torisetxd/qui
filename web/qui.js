@@ -296,6 +296,7 @@ function css(node, parent) {
   if (node.clip) s += "overflow:hidden;";
   if (node.scroll) s += "overflow-y:auto;pointer-events:auto;";
   if (node.noScrollbar) s += "scrollbar-width:none;";
+  if (node.noShrink) s += "flex-shrink:0;";
   if (node.z) s += `z-index:${node.z};`;
   if (node.gestures) {
     const allowed = [!(node.gestures & Gesture.PanX) && "pan-x", !(node.gestures & Gesture.PanY) && "pan-y", !(node.gestures & Gesture.Pinch) && "pinch-zoom"];

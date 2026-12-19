@@ -59,6 +59,9 @@ type Style struct {
 	// CursorAuto (zero) points at buttons and links, shows the text cursor over
 	// inputs and selectable text, and the arrow elsewhere.
 	Cursor Cursor
+	// Keeps this box at its fit width in a row that is too narrow, so the other
+	// fit children shrink (and ellipsize) instead, as CSS flex-shrink: 0 does.
+	NoShrink bool
 }
 
 type TextStyle struct {
@@ -204,6 +207,9 @@ func (u *Ui) encodeStyle(s *Style) {
 	if s.Cursor != 0 {
 		u.u8Op(opCursor, uint8(s.Cursor))
 	}
+	if s.NoShrink {
+		u.u8(opNoShrink)
+	}
 }
 
 // fill returns s with the fields left at zero taken from the class b.
@@ -292,6 +298,7 @@ func (s Style) fill(b Style) Style {
 	if s.Cursor == 0 {
 		s.Cursor = b.Cursor
 	}
+	s.NoShrink = s.NoShrink || b.NoShrink
 	return s
 }
 
