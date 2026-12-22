@@ -146,6 +146,8 @@ function hashRange(bytes, start, end, seed) {
   return h >>> 0;
 }
 
+const nodeKey = (lo, hi) => (hi & 0x1fffff) * 4294967296 + lo;
+
 function decode(bytes, length) {
   const r = new Reader(bytes.subarray(0, length));
   const root = { children: [] };
@@ -206,7 +208,7 @@ function decode(bytes, length) {
       const kind = r.u8();
       const lo = r.u32();
       const hi = r.u32();
-      const node = { kind, lo, hi, key: (hi & 0x1fffff) * 4294967296 + lo, dir: Dir.Column, children: [], item: -1 };
+      const node = { kind, lo, hi, key: nodeKey(lo, hi), dir: Dir.Column, children: [], item: -1 };
       stack[stack.length - 1].children.push(node);
       stack.push(node);
       current = node;
@@ -217,7 +219,7 @@ function decode(bytes, length) {
     if (decodeProps(op, node, r)) continue;
     switch (op) {
       case Op.Text: { const n = r.u32(); node.textBuf = r.bytes; node.textAt = r.at; node.textLen = n; node.text = decoder.decode(r.bytes.subarray(r.at, r.at + n)); r.at += n; break; }
-      case Op.Span: { const span = { start: r.u32(), end: r.u32(), flags: r.u8(), fg: r.u32(), bg: r.u32() }; const lo = r.u32(), hi = r.u32(); span.lo = lo; span.hi = hi; span.key = (hi & 0x1fffff) * 4294967296 + lo; { const ilo = r.u32(), ihi = r.u32(); if (span.flags & 32) span.image = `${ihi}:${ilo}`; } (node.spans ??= []).push(span); break; }
+      case Op.Span: { const span = { start: r.u32(), end: r.u32(), flags: r.u8(), fg: r.u32(), bg: r.u32() }; const lo = r.u32(), hi = r.u32(); span.lo = lo; span.hi = hi; span.key = nodeKey(lo, hi); { const ilo = r.u32(), ihi = r.u32(); if (span.flags & 32) span.image = `${ihi}:${ilo}`; } (node.spans ??= []).push(span); break; }
       case Op.Img: { const lo = r.u32(), hi = r.u32(); node.image = `${hi}:${lo}`; break; }
       case Op.Uniform: {
         const nameLength = r.u8();
@@ -516,7 +518,7 @@ class Patcher {
     this.entries = new Map();
     this.oneShots = [];
     this.keys = [];
-    this.lists = new Set();
+    this.mounts = new Map();
     this.rafPending = false;
     this.lastTime = performance.now();
     this.pointer = [-1, -1];
@@ -876,6 +878,17 @@ class Patcher {
     }
   }
 
+  dom(lo, hi) {
+    const key = nodeKey(lo, hi);
+    let mount = this.nodes.get(key)?.__mount;
+    if (!mount) {
+      mount = document.createElement("div");
+      mount.style.display = "contents";
+    }
+    this.mounts.set(key, mount);
+    return mount;
+  }
+
   create(node) {
     const el = document.createElement(tagFor(node));
     el.__key = node.key;
@@ -1101,8 +1114,17 @@ class Patcher {
       el.focus();
     }
     if (node.hit || node.gestures || node.kind === Kind.Button || node.kind === Kind.List || node.kind === Kind.Input) this.entryFor(node, el);
+    const mount = this.mounts.get(node.key);
+    if (el.__mount !== mount) {
+      el.__mount?.remove();
+      el.__mount = mount;
+      if (mount) {
+        this.reconcile(el, node, null, null);
+        el.appendChild(mount);
+      }
+    }
     if (node.kind === Kind.List) this.patchList(el, node);
-    else this.reconcile(el, node, null, null);
+    else if (!mount) this.reconcile(el, node, null, null);
     if (node.hasScrollTo) el.scrollTop = node.scrollTo;
   }
 
@@ -1219,6 +1241,7 @@ class Patcher {
     root.hDef = true;
     this.menuSeen = false;
     this.reconcile(this.root, root, null, null);
+    this.mounts.clear();
     if (this.menuReturn && !this.menuSeen) {
       this.menuReturn.focus();
       this.menuReturn = null;
@@ -1326,6 +1349,7 @@ export async function start({ wasm, root = document.body, sans = "system-ui, san
       patcher.apply(bytes, length);
       firstFrame();
     },
+    dom: (lo, hi) => patcher.dom(lo, hi),
     takeResults: () => patcher.takeResults(),
     invalidate: () => patcher.requestFrame(),
   };

@@ -131,6 +131,16 @@ func (u *Ui) SetSmoothScroll(bool) {}
 // SetZoom does nothing in the browser, which zooms the page itself.
 func (u *Ui) SetZoom(float32) {}
 
+// DOM reserves a box for browser content and returns its persistent, unstyled
+// child container. Populate that container with DOM APIs; Qui owns the box.
+// The container is discarded when the box leaves the tree.
+func (u *Ui) DOM(s Style) js.Value {
+	id := u.open(kindBox, s.Key)
+	u.emitStyle(&s)
+	u.u8(opEnd)
+	return u.bridge.Call("dom", uint32(id), uint32(id>>32))
+}
+
 func (u *Ui) submit() {
 	if len(u.buf) > u.outCap {
 		u.outCap = len(u.buf) * 2

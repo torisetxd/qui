@@ -141,6 +141,8 @@ Presets: `Body H1 H2 Small Code`.
 
 Frame info: `Width Height Dpr Dt PointerX PointerY PointerDown PointerTouch` (a lifted finger keeps its position, so skip hover effects while `PointerTouch && !PointerDown`). `Stats()` gives `Nodes WireBytes EngineMs` for the last frame.
 
+Go browser only: `ui.DOM(style)` reserves a box and returns a persistent `js.Value` container for browser-native children such as SVG. Use a stable key, manage only the contents with DOM APIs and provide a native alternative.
+
 ## Color and semantics
 
 Prefer theme tokens, which track `ui.SetTheme(qui.Midnight)` (`Slate` default, `Midnight`, `Warm`, `Neutral`):
