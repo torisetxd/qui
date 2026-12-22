@@ -6,6 +6,42 @@ const OVERSCAN_ROWS = 6;
 const MAX_LIST_PX = 15000000; // Firefox discards element heights above about 17.9M px.
 const listPitch = (node) => (node.est || 32) + (node.gap || 0);
 const isHugeList = (node) => node.count * listPitch(node) > MAX_LIST_PX;
+
+// A sparse Fenwick tree stores only corrections to the estimated row pitch.
+// Both the rendered range and its spacers must use the same measured offsets.
+class ListHeights {
+  constructor(pitch) {
+    this.pitch = pitch;
+    this.rows = new Map();
+    this.sums = new Map();
+  }
+
+  measure(index, height) {
+    const delta = height - (this.rows.get(index) ?? this.pitch);
+    if (!delta) return;
+    this.rows.set(index, height);
+    for (let i = index + 1; i < 0x80000000; i += i & -i) {
+      this.sums.set(i, (this.sums.get(i) ?? 0) + delta);
+    }
+  }
+
+  offset(index) {
+    let y = index * this.pitch;
+    for (let i = index; i > 0; i -= i & -i) y += this.sums.get(i) ?? 0;
+    return y;
+  }
+
+  index(y, count) {
+    let lo = 0, hi = count;
+    while (lo + 1 < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (this.offset(mid) <= y) lo = mid;
+      else hi = mid;
+    }
+    return lo;
+  }
+}
+
 const DRAG_THRESHOLD = 4;
 const TOUCH_SLOP = 8;
 const LONG_PRESS_MS = 500;
@@ -59,8 +95,7 @@ const baseCss = `
 .qui-input:focus { border-color: var(--qui-Accent); }
 .qui-input.qui-bare { border-width: 0; background: transparent; }
 .qui-input::placeholder { color: var(--qui-Muted); opacity: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.qui-list { overflow-y: auto; display: block; }
-.qui-huge { overflow-anchor: none; }
+.qui-list { overflow-y: auto; display: block; overflow-anchor: none; }
 .qui-end { display: flex; flex-direction: column; }
 .qui-end > * { flex-shrink: 0; }
 .qui-root, .qui-root * { scrollbar-width: thin; scrollbar-color: var(--qui-Scrollbar) transparent; }
@@ -871,9 +906,8 @@ class Patcher {
     for (const child of el.children) if (child.__key !== undefined) this.forget(child);
   }
 
-  listPosition(el, node, scrollTop = el.scrollTop) {
+  hugeListPosition(el, node, scrollTop = el.scrollTop) {
     const pitch = listPitch(node);
-    if (!isHugeList(node)) return scrollTop / pitch;
     const viewport = el.clientHeight;
     return (scrollTop / Math.max(1, MAX_LIST_PX - viewport)) * ((node.count * pitch - viewport) / pitch);
   }
@@ -881,7 +915,13 @@ class Patcher {
   listRange(el, node) {
     const est = node.est || 32;
     const overscan = OVERSCAN_ROWS;
-    const position = Math.floor(this.listPosition(el, node));
+    if (el.__heights) {
+      const y = el.scrollTop - (node.pad?.[0] ?? 0);
+      const first = Math.max(0, el.__heights.index(y, node.count) - overscan);
+      const last = Math.min(node.count, el.__heights.index(y + el.clientHeight, node.count) + 1 + overscan);
+      return [first, last - first];
+    }
+    const position = Math.floor(this.hugeListPosition(el, node));
     const first = Math.max(0, Math.min(node.count - 1, position - overscan));
     const visible = Math.min(node.count - first, Math.ceil(el.clientHeight / est) + overscan * 2);
     return [first, Math.max(0, visible)];
@@ -889,14 +929,14 @@ class Patcher {
 
   placeSpacers(el, node, scrollTop = el.scrollTop) {
     const est = node.est || 32;
-    const pitch = listPitch(node);
-    const huge = isHugeList(node);
-    let top = el.__first * pitch;
-    let bottom = Math.max(0, node.count - el.__last) * pitch;
-    if (huge) {
+    let top, bottom;
+    if (el.__heights) {
+      top = el.__heights.offset(el.__first);
+      bottom = el.__heights.offset(node.count) - el.__heights.offset(el.__last);
+    } else {
       const start = el.__top.offsetTop + el.__top.offsetHeight;
       const rendered = el.__bottom.offsetTop - start;
-      const position = this.listPosition(el, node, scrollTop);
+      const position = this.hugeListPosition(el, node, scrollTop);
       const index = Math.max(el.__first, Math.min(el.__last - 1, Math.floor(position)));
       const anchor = el.__last > el.__first ? el.children[1 + index - el.__first] : null;
       const fraction = Math.max(0, Math.min(1, position - index));
@@ -905,7 +945,6 @@ class Patcher {
       top = atEnd ? MAX_LIST_PX - rendered : anchored;
       bottom = Math.max(0, MAX_LIST_PX - top - rendered);
     }
-    el.classList.toggle("qui-huge", huge);
     el.classList.toggle("qui-end", !!node.bottom);
     el.__top.style.height = `${Math.max(0, top)}px`;
     el.__top.style.marginTop = top < 0 ? `${top}px` : node.bottom ? "auto" : "0px";
@@ -918,7 +957,9 @@ class Patcher {
     if (!entry || !el.__node) return;
     if (isHugeList(el.__node)) this.placeSpacers(el, el.__node);
     const [first, count] = this.listRange(el, el.__node);
-    if (first !== entry.first || count !== entry.count) {
+    const atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+    if (first !== entry.first || count !== entry.count || atEnd !== entry.atEnd) {
+      entry.atEnd = atEnd;
       entry.first = first;
       entry.count = count;
       this.requestFrame();
@@ -1095,16 +1136,32 @@ class Patcher {
   }
 
   patchList(el, node) {
+    const loadingEnd = el.__node?.count === node.count && el.__last < node.count;
+    if (isHugeList(node)) el.__heights = null;
+    else if (el.__heights?.pitch !== listPitch(node) || node.count < el.__node.count) {
+      el.__heights = new ListHeights(listPitch(node));
+    }
     el.__node = node;
     const items = node.children;
     el.__first = items.length ? items[0].item : 0;
     el.__last = items.length ? items[items.length - 1].item + 1 : 0;
     const wasNearBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
-    const scrollTop = el.scrollTop;
+    let scrollTop = el.scrollTop;
     this.reconcile(el, node, el.__top.nextSibling, el.__bottom);
+    const heights = el.__heights;
+    if (heights) {
+      // Keep the same row under the viewport when overscan replaces estimates above it.
+      const anchor = heights.index(scrollTop - (node.pad?.[0] ?? 0), node.count);
+      const before = heights.offset(anchor);
+      for (let i = el.__first; i < el.__last; i++) {
+        const row = el.children[1 + i - el.__first];
+        heights.measure(i, row.getBoundingClientRect().height + (node.gap || 0));
+      }
+      scrollTop += heights.offset(anchor) - before;
+    }
     this.placeSpacers(el, node, scrollTop);
-    if (isHugeList(node) && el.scrollTop !== scrollTop) el.scrollTop = scrollTop;
-    if (node.bottom && (wasNearBottom || !el.__settled)) {
+    if (el.scrollTop !== scrollTop) el.scrollTop = scrollTop;
+    if ((node.bottom && (wasNearBottom || !el.__settled)) || (loadingEnd && wasNearBottom && scrollTop > 0)) {
       el.scrollTop = el.scrollHeight;
       this.placeSpacers(el, node);
     }
