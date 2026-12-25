@@ -73,7 +73,7 @@ const flexAlign = { [Align.Start]: "flex-start", [Align.Center]: "center", [Alig
 const selfAlign = { [Align.Start]: "start", [Align.Center]: "center", [Align.End]: "end", [Align.Stretch]: "stretch", [Align.Between]: "start" };
 
 const baseCss = `
-.qui-root { position: relative; width: 100%; height: 100%; display: grid; place-items: start; overflow: hidden;
+.qui-root { position: relative; width: 100%; height: 100%; display: grid; grid-template: 100% / 100%; place-items: start; overflow: hidden;
   font: 14px/20px var(--qui-sans); color: var(--qui-Ink); background: var(--qui-Background); }
 .qui-root * { box-sizing: border-box; min-width: 0; min-height: 0; margin: 0; }
 .qui-btn { padding: 6px 12px; border: 0; border-radius: 6px; background: var(--qui-Item); color: var(--qui-Ink);
