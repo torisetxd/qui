@@ -1109,11 +1109,11 @@ class Patcher {
       this.menuSeen = true;
       this.menuReturn ??= document.activeElement;
     }
+    if (node.hit || node.gestures || node.kind === Kind.Button || node.kind === Kind.List || node.kind === Kind.Input) this.entryFor(node, el);
     if (node.focusMode && document.activeElement !== el && (node.focusMode === 2 || !el.__autofocused)) {
       el.__autofocused = true;
       el.focus();
     }
-    if (node.hit || node.gestures || node.kind === Kind.Button || node.kind === Kind.List || node.kind === Kind.Input) this.entryFor(node, el);
     const mount = this.mounts.get(node.key);
     if (el.__mount !== mount) {
       el.__mount?.remove();
