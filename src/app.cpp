@@ -982,9 +982,25 @@ struct qui_app {
     }
   }
 
+  static const void *SDLCALL clipboard_text(void *userdata, const char *mime, size_t *size) {
+    if (!mime) return nullptr;
+    const auto &text = *static_cast<const std::string *>(userdata);
+    *size = text.size();
+    return text.data();
+  }
+
   void set_clipboard(std::string_view text) {
     clipboard.assign(text);
-    if (sdl_ready) SDL_SetClipboardText(clipboard.c_str());
+    if (!sdl_ready) return;
+    const char *driver = SDL_GetCurrentVideoDriver();
+    if (driver && std::strcmp(driver, "wayland") == 0 && !clipboard.empty()) {
+      // A late external offer can free SDL_SetClipboardText's copy before
+      // Wayland requests it. Keep the callback data alive through SDL_Quit.
+      static const char *const types[] = {"text/plain;charset=utf-8", "text/plain", "TEXT", "UTF8_STRING", "STRING"};
+      SDL_SetClipboardData(clipboard_text, nullptr, &clipboard, types, std::size(types));
+    } else {
+      SDL_SetClipboardText(clipboard.c_str());
+    }
   }
 
   std::string read_clipboard() {
