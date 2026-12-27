@@ -42,7 +42,7 @@ struct TextLine {
 
 void visual_offsets(const TextLine &line, std::vector<float> &out);
 float line_x(const TextLine &line, size_t byte);
-size_t byte_at_x(const TextLine &line, float x);
+size_t byte_at_x(const TextLine &line, float x, bool glyph = false);
 
 struct TextPoint {
   uint64_t node = 0;
@@ -300,13 +300,14 @@ class Engine {
   void paint();
 
   void refresh_input(InputState &state);
-  size_t input_byte_at(const InputState &state, float x, float y) const;
+  size_t input_byte_at(const InputState &state, float x, float y, bool glyph = false) const;
   void input_caret_rect(const InputState &state, float &x, float &y, float &h) const;
   size_t input_line_edge(const InputState &state, bool end) const;
   size_t input_vertical(InputState &state, int direction) const;
 
   bool begin_selection(float x, float y, int clicks, bool extend);
   bool extend_selection(float x, float y);
+  void select_all();
   bool text_under(float x, float y) const;
   std::string selected_text();
   void resolve_selection();
@@ -435,7 +436,9 @@ class Engine {
   int32_t nearest_text(float x, float y, uint64_t root, int32_t within = 0) const;
   int32_t sel_root_ = -1, sel_lo_ = -1, sel_hi_ = -1;
   uint32_t sel_lo_byte_ = 0, sel_hi_byte_ = 0;
-  uint32_t text_byte_at(const Node &node, float x, float y) const;
+  int selection_clicks_ = 1;
+  uint32_t unit_start_ = 0, unit_end_ = 0;
+  uint32_t text_byte_at(const Node &node, float x, float y, bool glyph) const;
   float text_top(const Node &node) const;
   float line_left(const Node &node, const TextLine &line) const;
 

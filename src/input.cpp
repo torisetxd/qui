@@ -81,7 +81,7 @@ float bidi_line_x(const TextLine &line, size_t relative) {
   return edge(static_cast<uint32_t>(visual.size()) - 1, 1);
 }
 
-size_t bidi_byte_at_x(const TextLine &line, float x) {
+size_t bidi_byte_at_x(const TextLine &line, float x, bool glyph) {
   const auto &glyphs = line.shaped->glyphs;
   std::vector<float> visual;
   visual_offsets(line, visual);
@@ -96,6 +96,7 @@ size_t bidi_byte_at_x(const TextLine &line, float x) {
     }
   }
   const ShapedGlyph &g = glyphs[line.first + best];
+  if (glyph) return line.para_byte + g.cluster_start_byte;
   const bool left_half = x < visual[best] + g.x_advance / 2;
   return line.para_byte + (left_half != ((g.level & 1) != 0) ? g.cluster_start_byte : g.cluster_end_byte);
 }
@@ -119,14 +120,14 @@ float line_x(const TextLine &line, size_t byte) {
   return line.width;
 }
 
-size_t byte_at_x(const TextLine &line, float x) {
+size_t byte_at_x(const TextLine &line, float x, bool glyph) {
   const auto &glyphs = line.shaped->glyphs;
   if (line.first >= line.last) return line.start_byte;
-  if (line.shaped->has_rtl) return bidi_byte_at_x(line, x);
+  if (line.shaped->has_rtl) return bidi_byte_at_x(line, x, glyph);
   const float origin = glyphs[line.first].x;
   for (uint32_t i = line.first; i < line.last; ++i) {
     const ShapedGlyph &g = glyphs[i];
-    if (x < g.x - origin + g.x_advance / 2) return line.para_byte + g.cluster_start_byte;
+    if (x < g.x - origin + (glyph ? g.x_advance : g.x_advance / 2)) return line.para_byte + g.cluster_start_byte;
   }
   return line.para_byte + glyphs[line.last - 1].cluster_end_byte;
 }
@@ -194,15 +195,17 @@ void word_range(std::string_view s, size_t at, size_t &from, size_t &to) {
   if (s.empty()) return;
   size_t len = 0;
   const size_t probe = from < s.size() ? from : previous_codepoint(s, from);
-  const bool word = is_word(decode_at(s, probe, len));
+  const uint32_t cp = decode_at(s, probe, len);
   from = probe;
-  to = probe;
+  to = next_boundary(s, probe);
+  if (!is_word(cp) && cp != ' ' && cp != '\t') return;
+  const auto matches = [&](uint32_t c) { return is_word(cp) ? is_word(c) : c == ' ' || c == '\t'; };
   while (from > 0) {
     const size_t before = previous_codepoint(s, from);
-    if (is_word(decode_at(s, before, len)) != word) break;
+    if (!matches(decode_at(s, before, len))) break;
     from = before;
   }
-  while (to < s.size() && is_word(decode_at(s, to, len)) == word) to += len;
+  while (to < s.size() && matches(decode_at(s, to, len))) to += len;
 }
 
 std::string clean_input(std::string_view text, bool multiline) {
@@ -350,7 +353,7 @@ float Engine::input_text_top(const Node &node, const InputState &state) const {
   return (node.y + node.pad[0]) * dpr + centered - state.scroll_y;
 }
 
-size_t Engine::input_byte_at(const InputState &state, float x, float y) const {
+size_t Engine::input_byte_at(const InputState &state, float x, float y, bool glyph) const {
   const Node &node = nodes[static_cast<size_t>(state.node)];
   if (node.placeholder_shown || node.line_count == 0) return 0;
   const float size = node.font_size > 0 ? node.font_size : kDefaultFontSize;
@@ -358,7 +361,7 @@ size_t Engine::input_byte_at(const InputState &state, float x, float y) const {
   const float along = (x - node.x - node.pad[3]) * dpr + state.scroll_x;
   const float down = y * dpr - input_text_top(node, state);
   const auto index = static_cast<uint32_t>(std::clamp(std::floor(down / line_height), 0.f, static_cast<float>(node.line_count - 1)));
-  return state.from_display(byte_at_x(lines[node.line_first + index], along));
+  return state.from_display(byte_at_x(lines[node.line_first + index], along, glyph));
 }
 
 void Engine::input_caret_rect(const InputState &state, float &x, float &y, float &h) const {
@@ -495,7 +498,7 @@ float Engine::line_left(const Node &node, const TextLine &line) const {
   return (node.x + node.pad[3]) * dpr + (node.justify == Center ? free_w / 2 : node.justify == End ? free_w : 0);
 }
 
-uint32_t Engine::text_byte_at(const Node &node, float x, float y) const {
+uint32_t Engine::text_byte_at(const Node &node, float x, float y, bool glyph) const {
   if (!node.line_count) return 0;
   const float size = node.font_size > 0 ? node.font_size : kDefaultFontSize;
   const float line_height = line_height_for(size, node.line_height) * dpr;
@@ -504,7 +507,7 @@ uint32_t Engine::text_byte_at(const Node &node, float x, float y) const {
   if (down >= line_height * static_cast<float>(node.line_count)) return static_cast<uint32_t>(node.text.size());
   const auto index = static_cast<uint32_t>(std::clamp(std::floor(down / line_height), 0.f, static_cast<float>(node.line_count - 1)));
   const TextLine &line = lines[node.line_first + index];
-  return static_cast<uint32_t>(std::min(byte_at_x(line, x * dpr - line_left(node, line)), node.text.size()));
+  return static_cast<uint32_t>(std::min(byte_at_x(line, x * dpr - line_left(node, line), glyph), node.text.size()));
 }
 
 int32_t Engine::selection_target(float x, float y) const {
@@ -522,7 +525,8 @@ int32_t Engine::nearest_text(float x, float y, uint64_t root, int32_t within) co
   const float px = x * dpr, py = y * dpr;
   for (int32_t index : select_boxes_) {
     const Node &node = nodes[static_cast<size_t>(index)];
-    if (node.kind != KindText || !node.line_count || node.text.empty() || node.select_root < 0 || nodes[static_cast<size_t>(node.select_root)].id != root) continue;
+    if (node.kind != KindText || !node.line_count || node.text.empty() || node.select_root < 0) continue;
+    if (root && nodes[static_cast<size_t>(node.select_root)].id != root) continue;
     // A press on an empty part of a hit box must not reach text behind it.
     if (within > 0) {
       int32_t at = index;
@@ -560,22 +564,25 @@ bool Engine::begin_selection(float x, float y, int clicks, bool extend) {
   if (target < 0) return false;
   const Node &box = nodes[static_cast<size_t>(target)];
   if (box.select_root < 0 || box.kind == KindButton || box.kind == KindInput || box.role == RoleLink) return false;
-  const uint64_t root = nodes[static_cast<size_t>(box.select_root)].id;
-  const int32_t index = nearest_text(x, y, root, target);
+  const int32_t index = box.kind == KindText ? target : nearest_text(x, y, 0, target);
   if (index < 0) {
     selection = {};
     return false;
   }
   const Node &node = nodes[static_cast<size_t>(index)];
-  const TextPoint at{node.id, text_byte_at(node, x, y)};
+  const uint64_t root = nodes[static_cast<size_t>(node.select_root)].id;
+  selection_clicks_ = 1;
   if (extend && selection.root == root) {
-    selection.focus = at;
+    selection.focus = {node.id, text_byte_at(node, x, y, false)};
   } else if (clicks >= 2 && text_under(x, y)) {
+    selection_clicks_ = clicks;
     size_t from = 0, to = node.text.size();
-    if (clicks == 2) word_range(node.text, at.byte, from, to);
-    selection = {root, {node.id, static_cast<uint32_t>(from)}, {node.id, static_cast<uint32_t>(to)}, true};
-    return false;
+    if (clicks == 2) word_range(node.text, text_byte_at(node, x, y, true), from, to);
+    unit_start_ = static_cast<uint32_t>(from);
+    unit_end_ = static_cast<uint32_t>(to);
+    selection = {root, {node.id, unit_start_}, {node.id, unit_end_}, true};
   } else {
+    const TextPoint at{node.id, text_byte_at(node, x, y, false)};
     selection = {root, at, at, true};
   }
   return true;
@@ -586,10 +593,38 @@ bool Engine::extend_selection(float x, float y) {
   const int32_t index = nearest_text(x, y, selection.root);
   if (index < 0) return false;
   const Node &node = nodes[static_cast<size_t>(index)];
-  const TextPoint at{node.id, text_byte_at(node, x, y)};
-  if (selection.focus == at) return false;
+  TextPoint at{node.id, text_byte_at(node, x, y, selection_clicks_ == 2)};
+  TextPoint anchor = selection.anchor;
+  if (selection_clicks_ >= 2) {
+    size_t from = 0, to = node.text.size();
+    if (selection_clicks_ == 2) word_range(node.text, at.byte, from, to);
+    bool backwards = from < unit_start_;
+    if (node.id != anchor.node) {
+      const auto origin = std::find_if(nodes.begin(), nodes.end(), [&](const Node &n) { return n.id == anchor.node; });
+      backwards = origin == nodes.end() ? !selection.anchor_first : nodes.begin() + index < origin;
+    }
+    anchor.byte = backwards ? unit_end_ : unit_start_;
+    at.byte = static_cast<uint32_t>(backwards ? from : to);
+  }
+  if (selection.anchor == anchor && selection.focus == at) return false;
+  selection.anchor = anchor;
   selection.focus = at;
   return true;
+}
+
+void Engine::select_all() {
+  if (nodes.empty()) return;
+  const uint64_t root = selection.root ? selection.root : nodes.front().id;
+  TextSelection all;
+  for (const Node &node : nodes) {
+    if (node.kind != KindText || node.text.empty() || node.select_root < 0 || nodes[static_cast<size_t>(node.select_root)].id != root) continue;
+    if (!all.root) {
+      all.root = root;
+      all.anchor = {node.id, 0};
+    }
+    all.focus = {node.id, static_cast<uint32_t>(node.text.size())};
+  }
+  selection = all;
 }
 
 void Engine::resolve_selection() {
@@ -607,7 +642,7 @@ void Engine::resolve_selection() {
     selection = {};
     return;
   }
-  if (anchor < 0 && focus < 0) return;
+  if (selection.empty() || (anchor < 0 && focus < 0)) return;
   const auto last = static_cast<int32_t>(nodes.size());
   if (anchor >= 0 && focus >= 0) selection.anchor_first = anchor < focus || (anchor == focus && selection.anchor.byte <= selection.focus.byte);
   if (anchor < 0) anchor = selection.anchor_first ? root : last;

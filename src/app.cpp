@@ -505,8 +505,10 @@ struct qui_app {
   float scrollbar_grab = 0;
   bool back_pending = false, back_consumed = false;
   uint8_t cursor_shown = CursorArrow;
-  bool dragging = false, focus_ring = false, selecting = false, caret_on = true, pointer_down = false, pointer_tapped = false;
+  bool dragging = false, focus_ring = false, caret_on = true, pointer_down = false, pointer_tapped = false;
   bool text_selecting = false, files_hovering = false;
+  int input_clicks = 0;
+  size_t word_start = 0, word_end = 0;
   float engine_ms = 0;
   std::vector<uint32_t> keys;
   std::string stray_text;
@@ -906,7 +908,7 @@ struct qui_app {
   // cursor over the glyphs of selectable text and the arrow elsewhere.
   uint8_t wanted_cursor() const {
     if (input_touch || scrollbar_dragged) return CursorArrow;
-    if (track == Track::Text || selecting) return CursorText;
+    if (track == Track::Text || input_clicks) return CursorText;
     if (scrollbar_hovered && !pressed) return CursorArrow;
     const uint64_t id = pressed ? pressed : hovered;
     const auto &hits = engine.hits;
@@ -1228,6 +1230,10 @@ struct qui_app {
     }
     if (InputState *state = focused_input()) {
       if (input_key(*state, key, mods)) return;
+    } else if (key == 'a' && mods == ModCtrl) {
+      engine.select_all();
+    } else if (key == KeyEscape && !mods) {
+      engine.selection = {};
     } else if (key == 'c' && (mods & ModCtrl) && !engine.selection.empty()) {
       set_clipboard(engine.selected_text());
     } else if (focused && !mods && (key == KeyEnter || key == KeySpace)) {
@@ -1260,20 +1266,42 @@ struct qui_app {
   }
 
   void pointer_select(InputState &state, int clicks, bool extend) {
-    const size_t byte = engine.input_byte_at(state, pointer_x, pointer_y);
+    input_clicks = input_touch ? 0 : std::max(clicks, 1);
+    const size_t byte = engine.input_byte_at(state, pointer_x, pointer_y, clicks == 2);
     if (clicks == 2) {
-      word_range(state.text, byte, state.anchor, state.caret);
+      word_range(state.text, byte, word_start, word_end);
+      state.anchor = word_start;
+      state.caret = word_end;
     } else if (clicks >= 3) {
       state.anchor = 0;
       state.caret = state.text.size();
     } else {
       state.caret = byte;
       if (!extend) state.anchor = byte;
-      selecting = true;
     }
     state.goal_x = -1;
     state.last_edit = EditKind::None;
     input_touched(state);
+  }
+
+  void drag_selection() {
+    if (text_selecting) {
+      if (engine.extend_selection(pointer_x, pointer_y)) dirty = true;
+      return;
+    }
+    InputState *state = focused_input();
+    if (!state || !input_clicks || input_clicks >= 3) return;
+    const size_t byte = engine.input_byte_at(*state, pointer_x, pointer_y, input_clicks == 2);
+    if (input_clicks == 2) {
+      if (word_end > state->text.size()) return;
+      size_t from, to;
+      word_range(state->text, byte, from, to);
+      state->anchor = from < word_start ? word_end : word_start;
+      state->caret = from < word_start ? from : to;
+    } else {
+      state->caret = byte;
+    }
+    input_touched(*state);
   }
 
   bool can_scroll(uint64_t id, float delta) const {
@@ -1407,7 +1435,7 @@ struct qui_app {
     long_press_at = kNever;
     const bool horizontal = std::abs(total_x) > std::abs(total_y);
     const uint8_t axis = horizontal ? GesturePanX : GesturePanY;
-    if (!selecting && (!text_selecting || !engine.text_under(press_x, press_y))) {
+    if (!input_clicks && (!text_selecting || !engine.text_under(press_x, press_y))) {
       for (const Link &link : chain) {
         if ((link.gestures & axis) && (track_touch || !(link.gestures & GestureTouchOnly))) {
           text_selecting = false;
@@ -1421,7 +1449,7 @@ struct qui_app {
         }
       }
     }
-    if (text_selecting) {
+    if (text_selecting || input_clicks) {
       track = Track::Text;
       pressed = 0;
       dirty = true;
@@ -1530,7 +1558,6 @@ struct qui_app {
     const bool second = note_tap(time, target);
     if (InputState *state = input_of(target)) {
       pointer_select(*state, second ? 2 : 1, false);
-      selecting = false;
       if (sdl_ready && window) SDL_StartTextInput(window);
     }
   }
@@ -1657,14 +1684,8 @@ struct qui_app {
           break;
         }
         update_hover();
-        if (selecting) {
-          if (InputState *state = focused_input()) {
-            state->caret = engine.input_byte_at(*state, pointer_x, pointer_y);
-            input_touched(*state);
-          }
-        }
         track_move(event_time(e), dx, dy);
-        if (track == Track::Text && engine.extend_selection(pointer_x, pointer_y)) dirty = true;
+        if (track == Track::Text) drag_selection();
         break;
       }
       case SDL_EVENT_WINDOW_MOUSE_LEAVE:
@@ -1735,11 +1756,11 @@ struct qui_app {
             if (sdl_ready && !engine.selection.empty()) SDL_SetPrimarySelectionText(engine.selected_text().c_str());
             dirty = true;
           }
-          if (selecting && sdl_ready) {
+          if (input_clicks && sdl_ready) {
             InputState *state = focused_input();
             if (state && state->has_selection() && !state->password) SDL_SetPrimarySelectionText(std::string(state->selected()).c_str());
           }
-          selecting = false;
+          input_clicks = 0;
         }
         dirty = true;
         break;
