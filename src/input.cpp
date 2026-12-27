@@ -507,66 +507,89 @@ uint32_t Engine::text_byte_at(const Node &node, float x, float y) const {
   return static_cast<uint32_t>(std::min(byte_at_x(line, x * dpr - line_left(node, line)), node.text.size()));
 }
 
-bool Engine::text_at(float x, float y, uint64_t root, uint64_t &found_root, TextPoint &out) const {
-  const SelectText *best = nullptr;
-  float best_distance = std::numeric_limits<float>::max();
-  for (const SelectText &text : select_texts_) {
-    const Node &node = nodes[static_cast<size_t>(text.node)];
-    if (root && nodes[static_cast<size_t>(node.select_root)].id != root) continue;
-    const float left = std::max(node.x, static_cast<float>(text.clip.x) / dpr), top = std::max(node.y, static_cast<float>(text.clip.y) / dpr);
-    const float right = std::min(node.x + node.w, static_cast<float>(text.clip.x + text.clip.w) / dpr);
-    const float bottom = std::min(node.y + node.h, static_cast<float>(text.clip.y + text.clip.h) / dpr);
-    if (right <= left || bottom <= top) continue;
-    const float dx = x < left ? left - x : x > right ? x - right : 0;
-    const float dy = y < top ? top - y : y > bottom ? y - bottom : 0;
-    if (!root && (dx > 0 || dy > 0 || covered(text, x, y))) continue;
-    const float distance = dy * 4096 + dx;
-    if (distance < best_distance) {
-      best_distance = distance;
-      best = &text;
-    }
+int32_t Engine::selection_target(float x, float y) const {
+  const float px = x * dpr, py = y * dpr;
+  for (auto it = select_boxes_.rbegin(); it != select_boxes_.rend(); ++it) {
+    const IRect &r = nodes[static_cast<size_t>(*it)].shown;
+    if (px >= r.x && px < r.x + r.w && py >= r.y && py < r.y + r.h) return *it;
   }
-  if (!best) return false;
-  const Node &node = nodes[static_cast<size_t>(best->node)];
-  found_root = nodes[static_cast<size_t>(node.select_root)].id;
-  out = {node.id, text_byte_at(node, x, y)};
-  return true;
+  return -1;
 }
 
-bool Engine::covered(const SelectText &text, float x, float y) const {
-  for (size_t i = text.hits_before; i < hits.size(); ++i) {
-    const HitEntry &hit = hits[i];
-    if (!hit.press || hit.node == text.node) continue;
-    if (x >= hit.x && x < hit.x + hit.w && y >= hit.y && y < hit.y + hit.h && x >= hit.cx0 && x < hit.cx1 && y >= hit.cy0 && y < hit.cy1) return true;
+int32_t Engine::nearest_text(float x, float y, uint64_t root, int32_t within) const {
+  int32_t best = -1;
+  float best_dx = 0, best_dy = 0;
+  const float px = x * dpr, py = y * dpr;
+  for (int32_t index : select_boxes_) {
+    const Node &node = nodes[static_cast<size_t>(index)];
+    if (node.kind != KindText || !node.line_count || node.text.empty() || node.select_root < 0 || nodes[static_cast<size_t>(node.select_root)].id != root) continue;
+    // A press on an empty part of a hit box must not reach text behind it.
+    if (within > 0) {
+      int32_t at = index;
+      while (at > within) at = nodes[static_cast<size_t>(at)].parent;
+      if (at != within) continue;
+    }
+    const IRect &r = node.shown;
+    const float dx = std::abs(px - std::clamp(px, float(r.x), float(r.x + r.w)));
+    const float dy = std::abs(py - std::clamp(py, float(r.y), float(r.y + r.h)));
+    if (best < 0 || dy < best_dy || (dy == best_dy && dx <= best_dx)) {
+      best = index;
+      best_dx = dx;
+      best_dy = dy;
+    }
   }
-  return false;
+  return best;
 }
 
 bool Engine::text_under(float x, float y) const {
-  const float px = x * dpr, py = y * dpr;
-  for (const SelectText &text : select_texts_) {
-    const Node &node = nodes[static_cast<size_t>(text.node)];
-    if (!node.line_count || px < static_cast<float>(text.clip.x) || px >= static_cast<float>(text.clip.x + text.clip.w) ||
-        py < static_cast<float>(text.clip.y) || py >= static_cast<float>(text.clip.y + text.clip.h))
-      continue;
-    const float size = node.font_size > 0 ? node.font_size : kDefaultFontSize;
-    const float line_height = line_height_for(size, node.line_height) * dpr;
-    const float down = py - text_top(node);
-    if (down < 0 || down >= line_height * static_cast<float>(node.line_count)) continue;
-    const TextLine &line = lines[node.line_first + static_cast<uint32_t>(down / line_height)];
-    const float left = line_left(node, line);
-    if (px < left || px >= left + line.width || covered(text, x, y)) continue;
-    return true;
-  }
-  return false;
+  const int32_t target = selection_target(x, y);
+  if (target < 0) return false;
+  const Node &node = nodes[static_cast<size_t>(target)];
+  if (node.kind != KindText || node.select_root < 0 || !node.line_count) return false;
+  const float size = node.font_size > 0 ? node.font_size : kDefaultFontSize;
+  const float line_height = line_height_for(size, node.line_height) * dpr;
+  const float down = y * dpr - text_top(node);
+  if (down < 0 || down >= line_height * static_cast<float>(node.line_count)) return false;
+  const TextLine &line = lines[node.line_first + static_cast<uint32_t>(down / line_height)];
+  const float left = line_left(node, line);
+  return x * dpr >= left && x * dpr < left + line.width;
 }
 
-void Engine::select_word(uint64_t root, TextPoint at, bool whole) {
-  const auto node = std::find_if(nodes.begin(), nodes.end(), [&](const Node &n) { return n.id == at.node && n.kind == KindText; });
-  if (node == nodes.end()) return;
-  size_t from = 0, to = node->text.size();
-  if (!whole) word_range(node->text, at.byte, from, to);
-  selection = {root, {at.node, static_cast<uint32_t>(from)}, {at.node, static_cast<uint32_t>(to)}, true};
+bool Engine::begin_selection(float x, float y, int clicks, bool extend) {
+  const int32_t target = selection_target(x, y);
+  if (target < 0) return false;
+  const Node &box = nodes[static_cast<size_t>(target)];
+  if (box.select_root < 0 || box.kind == KindButton || box.kind == KindInput || box.role == RoleLink) return false;
+  const uint64_t root = nodes[static_cast<size_t>(box.select_root)].id;
+  const int32_t index = nearest_text(x, y, root, target);
+  if (index < 0) {
+    selection = {};
+    return false;
+  }
+  const Node &node = nodes[static_cast<size_t>(index)];
+  const TextPoint at{node.id, text_byte_at(node, x, y)};
+  if (extend && selection.root == root) {
+    selection.focus = at;
+  } else if (clicks >= 2 && text_under(x, y)) {
+    size_t from = 0, to = node.text.size();
+    if (clicks == 2) word_range(node.text, at.byte, from, to);
+    selection = {root, {node.id, static_cast<uint32_t>(from)}, {node.id, static_cast<uint32_t>(to)}, true};
+    return false;
+  } else {
+    selection = {root, at, at, true};
+  }
+  return true;
+}
+
+bool Engine::extend_selection(float x, float y) {
+  if (!selection.root) return false;
+  const int32_t index = nearest_text(x, y, selection.root);
+  if (index < 0) return false;
+  const Node &node = nodes[static_cast<size_t>(index)];
+  const TextPoint at{node.id, text_byte_at(node, x, y)};
+  if (selection.focus == at) return false;
+  selection.focus = at;
+  return true;
 }
 
 void Engine::resolve_selection() {
